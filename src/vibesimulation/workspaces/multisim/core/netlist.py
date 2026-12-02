@@ -3,7 +3,7 @@ import json
 import math
 
 import vibesimulation.workspaces.multisim.components.basic as C
-from vibesimulation.workspaces.multisim.core.solver import SolveError, is_ground, solve
+from vibesimulation.workspaces.multisim.core.solver import is_ground, solve
 class Netlist:
     def __init__(self, parts=None, title=""):
         self.parts, self.title = parts or [], title
@@ -78,6 +78,7 @@ class Netlist:
         for p in self.parts:
             if p.id in seen: errs.append(f"Two parts are called '{p.id}'.")
             seen.add(p.id); errs += p.check()
+            if len(p.nodes) != p.nterm: errs.append(f"{p.id}: a {p.type_name} has {p.nterm} terminals but {len(p.nodes)} node(s) are given")
             if p.nterm == 2 and len(p.nodes) == 2 and str(p.nodes[0]).strip() == str(p.nodes[1]).strip(): errs.append(f"{p.id}: both ends are on the same node ({p.nodes[0]}), so it does nothing")
             elif p.nterm == 2 and len(p.nodes) == 2 and is_ground(p.nodes[0]) and is_ground(p.nodes[1]): errs.append(f"{p.id}: both ends are ground")
         if self.parts and not any(is_ground(n) for p in self.parts for n in p.nodes):
@@ -182,7 +183,10 @@ def parse(text):
         cid = str(d.get("id") or f"P{i + 1}")
         if cls is None:
             errs.append(f"{cid}: unknown type '{d.get('type')}'. Known: {', '.join(c.type_name for c in C.part_types())}"); continue
-        part = cls(cid, d.get("nodes", []), d.get("value"), **{k: d[k] for k in cls.extras if k in d})
+        nodes = d.get("nodes", [])
+        if not isinstance(nodes, list) or not all(isinstance(x, (str, int)) and not isinstance(x, bool) for x in nodes):
+            errs.append(f'{cid}: "nodes" must be a list of net names, for example ["n1", "0"].'); continue
+        part = cls(cid, [str(x) for x in nodes], d.get("value"), **{k: d[k] for k in cls.extras if k in d})
         pos = d.get("pos")
         if isinstance(pos, (list, tuple)) and len(pos) == 2 and all(isinstance(v, (int, float)) for v in pos): part.pos = (int(pos[0]), int(pos[1]))
         parts.append(part)

@@ -11,7 +11,7 @@ class SimDialog(tk.Toplevel):
         super().__init__(parent); self.ctx, self.doc, self.sv = ctx, doc, sv; P = ctx.P
         self.title("Simulation settings"); self.configure(bg=P["card"]); self.transient(parent.winfo_toplevel()); self.bind("<Escape>", lambda e: self.destroy())
         s = doc.sim_settings; self.v = {k: tk.StringVar(value=str(getattr(s, k))) for k in ("top", "standard", "timescale", "max_time", "cycles", "period", "stimulus")}
-        self.dump = tk.BooleanVar(value=s.dump_vcd); self.off = {c: tk.BooleanVar(value=c in s.lint_off) for c in CODES if c != "OTHER"}
+        self.xinit = tk.BooleanVar(value=s.x_init); self.dump = tk.BooleanVar(value=s.dump_vcd); self.off = {c: tk.BooleanVar(value=c in s.lint_off) for c in CODES if c != "OTHER"}
         left = tk.Frame(self, bg=P["card"]); left.grid(row=0, column=0, sticky="nsew", padx=(14, 8), pady=12)
         right = tk.Frame(self, bg=P["card"]); right.grid(row=0, column=1, sticky="nsew", padx=(8, 14), pady=12); self.columnconfigure(1, weight=1); self.rowconfigure(0, weight=1)
         def lab(parent, text, r, hint=""):
@@ -28,7 +28,8 @@ class SimDialog(tk.Toplevel):
         entry(4, "cycles", "Generated clock cycles", "no testbench")
         entry(5, "period", "Clock period", "time units")
         combo(6, "stimulus", ["random", "count"], "Generated inputs", "", 10)
-        ttk.Checkbutton(left, text="Write dump.vcd after a run  ($dumpfile / $dumpvars)", variable=self.dump).grid(row=7, column=0, columnspan=3, sticky="w", pady=(6, 2))
+        ttk.Checkbutton(left, text="Variables and flip-flops start as x  (off: they start at 0)", variable=self.xinit).grid(row=7, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Checkbutton(left, text="Write dump.vcd after a run  ($dumpfile / $dumpvars)", variable=self.dump).grid(row=14, column=0, columnspan=3, sticky="w", pady=(6, 2))
         tk.Label(left, text="Defines  (-D)  one per line: NAME or NAME=value", font=ctx.f_small, bg=P["card"], fg=P["muted"]).grid(row=8, column=0, columnspan=3, sticky="w", pady=(8, 2))
         self.defs = self._text(left, 9, format_defines(s.defines), 3)
         tk.Label(left, text="Include folders  (-I)  one per line", font=ctx.f_small, bg=P["card"], fg=P["muted"]).grid(row=10, column=0, columnspan=3, sticky="w", pady=(8, 2))
@@ -58,7 +59,7 @@ class SimDialog(tk.Toplevel):
         try:
             n = {k: int(v[k]) for k in ("max_time", "cycles", "period")}
         except ValueError: raise ValueError("time limit, cycles and period must be whole numbers")
-        s = SimSettings(top=v["top"], standard=v["standard"], timescale=v["timescale"] or "1ns/1ps", stimulus=v["stimulus"], dump_vcd=self.dump.get(), **n,
+        s = SimSettings(top=v["top"], standard=v["standard"], timescale=v["timescale"] or "1ns/1ps", stimulus=v["stimulus"], dump_vcd=self.dump.get(), x_init=self.xinit.get(), **n,
                         defines=parse_defines(self.defs.get("1.0", "end")), incdirs=[l.strip() for l in self.incs.get("1.0", "end").split("\n") if l.strip()],
                         lint_off=[c for c, x in self.off.items() if x.get()])
         bad = s.problems()

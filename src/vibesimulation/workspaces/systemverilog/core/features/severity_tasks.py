@@ -1,5 +1,4 @@
 """$error, $warning, $info, $fatal: printed with $display (the fatal one also ends the run)."""
-from vibesimulation.workspaces.systemverilog.core.editor import toks as snippet
 from vibesimulation.workspaces.systemverilog.core.feature import Feature, feature
 from vibesimulation.workspaces.systemverilog.core.lexer import Tok
 from vibesimulation.workspaces.systemverilog.core.scan import group_end, semi_end

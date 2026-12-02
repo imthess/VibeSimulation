@@ -36,7 +36,7 @@ dock.run(); pump()
 r = d.last_run
 chk("run ok", r is not None and r.error is None and "q" in r.waves)
 chk("waveform tab shown", dock.cur == "wave")
-chk("the counter counts", max(v for _, v in r.waves["q"]) >= 8)
+chk("the counter counts", max(v for _, v in r.waves["q"] if isinstance(v, int)) >= 8)
 wt = dock.tab["wave"]; pump(); chk("waveform drew items", len(wt.c.find_all()) > 20)
 s0 = wt.scale; wt.cursor = 55; wt.draw(); wt.zoom(300, 2); chk("zoom works", wt.scale > s0)
 # testbench tab

@@ -22,10 +22,11 @@ class Num:
         self.bits, self.width, self.signed, self.based, self.xmask, self.zmask = bits, width, signed, based, xmask, zmask
 
 
-OPS = ["<<<", ">>>", "===", "!==", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "~&", "~|", "~^", "^~", "**", "+:", "-:", "->",
+OPS = ["<<<=", ">>>=", "<<=", ">>=", "<<<", ">>>", "===", "!==", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "~&", "~|", "~^", "^~", "**", "+:", "-:", "->", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=",
        "+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "<", ">", "=", "?", ":", ";", ",", ".", "(", ")", "[", "]", "{", "}", "#", "@"]
 _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
 _SYS = re.compile(r"\$[A-Za-z_][A-Za-z0-9_$]*")
+_REAL = re.compile(r"[0-9][0-9_]*\.[0-9][0-9_]*(?:[eE][+-]?[0-9]+)?|[0-9][0-9_]*[eE][+-]?[0-9]+")
 _DEC = re.compile(r"[0-9][0-9_]*")
 _BASED = re.compile(r"[ \t]*'([sS]?)([bBoOdDhH])[ \t]*([0-9a-fA-FxXzZ_?]+)")
 _UNSIZED = re.compile(r"'([sS]?)([bBoOdDhH])[ \t]*([0-9a-fA-FxXzZ_?]+)")
@@ -101,12 +102,14 @@ def lex(text):
             if not m: raise VError("stray $", line)
             toks.append(Tok("sys", m.group(), line)); i = m.end(); continue
         if c.isdigit():
+            mr = _REAL.match(text, i)
+            if mr and text[mr.end():mr.end() + 1] != "'":
+                toks.append(Tok("real", float(mr.group().replace("_", "")), line)); i = mr.end(); continue
             m = _DEC.match(text, i); size = int(m.group().replace("_", ""))
             mb = _BASED.match(text, m.end())
             if mb:
                 if size < 1 or size > 4096: raise VError(f"bad size {size} in a number", line)
                 toks.append(Tok("num", _based(mb.group(1), mb.group(2), mb.group(3), size, line), line)); i = mb.end(); continue
-            if text[m.end():m.end() + 1] == "." and text[m.end() + 1:m.end() + 2].isdigit(): raise VError("real numbers are not supported", line)
             toks.append(Tok("num", Num(size, None, True, False), line)); i = m.end(); continue
         if c == "'":
             mu = _UNSIZED.match(text, i)

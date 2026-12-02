@@ -3,8 +3,6 @@ import csv
 import io
 import os
 
-from vibesimulation.workspaces.logisim.core.serializer import dumps
-from vibesimulation.workspaces.logisim.export.logisim import to_circ
 from vibesimulation.workspaces.logisim.export.pdf import make_pdf
 from vibesimulation.workspaces.multisim.export.pdf import make_analog_pdf
 def circ_report(notes):

@@ -1,10 +1,10 @@
 """PopupMenu: a menu drawn inside the window that behaves like a normal desktop menu.
 Closes on a click anywhere else, on Esc, when the window loses focus or is resized; works with Up/Down/Enter/Left/Right.
 (Tk's own tk_popup menus stay open on many Linux desktops, so the app draws its own.)"""
+from vibesimulation.ui.focus import focus_widget
 import time
 import tkinter as tk
 
-from vibesimulation.ui.look.shapes import mix
 class PopupMenu:
     """Drop-in for the parts of tk.Menu the app uses: add_command / add_separator / add_cascade / add_checkbutton / tk_popup."""
     def __init__(self, ctx):
@@ -26,7 +26,6 @@ class PopupMenu:
     def index(self, what): return len(self.items) - 1 if what == "end" else int(what)
     def type(self, i): return {"sep": "separator"}.get(self.items[i]["kind"], self.items[i]["kind"])
     def entrycget(self, i, key): return self.items[i].get({"label": "label", "state": "state"}.get(key, key), "")
-    def grab_release(self): pass
 
     # ---- showing
     def tk_popup(self, x, y, parent=None):
@@ -36,7 +35,7 @@ class PopupMenu:
         self.top = (w.winfo_toplevel() if w is not None else ctx.root)
         P = ctx.P; top = self.top
         self.shadow = tk.Frame(top, bd=0, bg=P["shadow"])
-        self.frame = f = tk.Frame(top, bd=0, bg=P["border"], takefocus=1, highlightthickness=0)
+        self.frame = f = tk.Frame(top, bd=0, bg=P["border"], takefocus=1, highlightthickness=0); f._vs_popup = True
         inner = tk.Frame(f, bd=0, bg=P["card"]); inner.pack(padx=1, pady=1)
         self.rows = []
         pad = ctx.dp(8)
@@ -133,6 +132,8 @@ class PopupMenu:
         if it["state"] == "disabled" or it["kind"] == "sep": return
         if it["kind"] == "cascade": self.open_child(i, True); return
         if it["kind"] == "check" and it["var"] is not None: it["var"].set(not it["var"].get())
+        from vibesimulation.common.interactions import record
+        record("click", f"chose menu item “{it['label'].strip()}”", str(getattr(self.ctx.root, "_vs_page", "")))
         cmd = it["cmd"]; self.close_all()
         if cmd: self.ctx.root.after(20, cmd)
 
@@ -148,7 +149,7 @@ class PopupMenu:
 
     def _focus_out(self, e):
         if e.widget is self.top and self.frame is not None:
-            self.frame.after(80, lambda: self.close_all() if (self.frame is not None and self.top.focus_get() is None) else None)
+            self.frame.after(80, lambda: self.close_all() if (self.frame is not None and focus_widget(self.top) is None) else None)
 
     def _resized(self, e):
         if e.widget is self.top and self.frame is not None and (e.width, e.height) != getattr(self, "_sz", (e.width, e.height)): self.close_all()

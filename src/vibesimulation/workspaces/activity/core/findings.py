@@ -19,6 +19,14 @@ def analyze(entries, cfg, last_request=None, last_response=None):
                                 ("400", "The service rejected the request (HTTP 400)", "Turn off 'Limit the AI's hidden thinking' in Settings > AI & Import, or choose another model; the details are under 'Last request'.")):
         if re.search(rf"HTTP {code}\b", text): add(BAD if code != "400" else WARN, title, advice)
     if re.search(r"Could not reach|failed after", text): add(BAD, "The service could not be reached", "Check the internet connection, a proxy or firewall, and that the address is right. 'Test connection' shows which host fails.")
+    errs = [e for e in entries if e.source in ("ui", "thread") and e.level == "error"]
+    if errs:
+        add(BAD, f"The program hit {len(errs)} internal error{'s' if len(errs) != 1 else ''}", f"Latest: {errs[-1].text[:160]}. This is a bug, not something you did: Download .md on this page and send it, with what you clicked.")
+    seen = {}
+    for e in entries:
+        if e.source == "check" and e.level in ("warn", "error"): seen[e.text] = e.level
+        elif e.source == "check" and e.text.startswith("fixed: "): seen.pop(e.text[7:], None)
+    for msg, lvl in seen.items(): add(BAD if lvl == "error" else WARN, "Self-check: " + msg, "The program found this by itself while running. It is in the log with the time it started; Download .md on this page to share it.")
     if last_request and last_request.get("bytes", 0) > 600_000: add(WARN, "The picture sent was large", f"{last_request['bytes'] // 1024:,} KB were sent. Turn on 'Scan pictures on import' (Settings > AI & Import) to shrink it.")
     usage = [e for e in entries if e.source == "tokens" and e.data.get("total")]
     if usage:

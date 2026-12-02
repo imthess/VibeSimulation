@@ -1,0 +1,43 @@
+{
+ "title": "sim7.1_mosfet_vdd15",
+ "components": [
+  {
+   "id": "V2",
+   "type": "VoltageSource",
+   "value": "10",
+   "nodes": [
+    "1",
+    "0"
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "VoltageSource",
+   "value": "15",
+   "nodes": [
+    "3",
+    "0"
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "Resistor",
+   "value": "1k",
+   "nodes": [
+    "3",
+    "2"
+   ]
+  },
+  {
+   "id": "Q1",
+   "type": "NMOS",
+   "vto": "2",
+   "kp": "2.45",
+   "nodes": [
+    "2",
+    "1",
+    "0"
+   ]
+  }
+ ]
+}

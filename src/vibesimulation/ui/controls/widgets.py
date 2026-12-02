@@ -69,7 +69,7 @@ class Btn(Focusable):
 
     def _press(self, e):
         if self._tip_win: self._tip_win.destroy(); self._tip_win = None
-        if self.on: self.down = True; self.focus_set() if False else None; self._anim()
+        if self.on: self.down = True; self._anim()
 
     def _click(self, e):
         was, self.down = self.down, False; self._anim()
@@ -140,12 +140,14 @@ class Switch(Focusable):
         self.var.set(not self.var.get()); self.cmd and self.cmd()
 
     def _sync(self):
-        tgt = 1.0 if self.var.get() else 0.0
+        self._tgt = 1.0 if self.var.get() else 0.0
+        if getattr(self, "_job", None): self.after_cancel(self._job); self._job = None        # one animation at a time
         def step():
+            self._job = None
             try:
-                d = tgt - self._x
-                if not self.ctx.motion or abs(d) < 0.05: self._x = tgt; self.draw(); return
-                self._x += d * 0.5; self.draw(); self.after(16, step)
+                d = self._tgt - self._x
+                if not self.ctx.motion or abs(d) < 0.05 or not self.winfo_ismapped(): self._x = self._tgt; self.draw(); return
+                self._x += d * 0.5; self.draw(); self._job = self.after(16, step)
             except tk.TclError: pass
         step()
 
@@ -340,6 +342,8 @@ class Card(TkBase.Canvas):
         self.body.columnconfigure(0, weight=1)
         self.bind("<Configure>", lambda e: self.draw()); self.inner.bind("<Configure>", lambda e: self._req()); self.bind("<Map>", lambda e: self.draw())
         ctx.themed.append(self.paint); self.paint()
+        try: ctx.glass.cards.add(self)
+        except AttributeError: pass
 
     def glassy(self): return (not self.flat) and self.ctx.glass.enabled()
 

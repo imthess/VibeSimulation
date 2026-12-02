@@ -9,8 +9,6 @@ How a memory becomes parts (decided once the whole module has been read):
 Reading an address past the end gives 0 (Verilog gives x). Writing past the end does nothing.
 """
 from vibesimulation.workspaces.logisim.components.registry import ComponentRegistry as R
-from vibesimulation.workspaces.logisim.core.bits import mask
-from vibesimulation.workspaces.verilog.core.lexer import VError
 MAX_REG_WORDS = 256
 
 

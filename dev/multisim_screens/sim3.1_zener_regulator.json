@@ -1,0 +1,32 @@
+{
+ "title": "sim3.1_zener_regulator",
+ "components": [
+  {
+   "id": "V1",
+   "type": "VoltageSource",
+   "value": "10",
+   "nodes": [
+    "1",
+    "0"
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "Resistor",
+   "value": "470",
+   "nodes": [
+    "1",
+    "2"
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "Zener",
+   "vz": "5.07",
+   "nodes": [
+    "0",
+    "2"
+   ]
+  }
+ ]
+}

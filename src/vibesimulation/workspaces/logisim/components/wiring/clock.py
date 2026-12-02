@@ -1,6 +1,6 @@
 """Clock (Logisim: Wiring > Clock): a pin that goes 0, 1, 0, 1 ... as the simulation ticks."""
 from vibesimulation.workspaces.logisim.core.model import Attr, make_port
-from vibesimulation.common.render import FILL, OUTLINE, ON, OFF
+from vibesimulation.common.render import FILL, OUTLINE, ON
 from vibesimulation.workspaces.logisim.components.memory.seq_base import Sequential
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.shapes import draw_pins

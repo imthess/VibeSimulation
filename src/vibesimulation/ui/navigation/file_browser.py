@@ -39,26 +39,60 @@ def fmt_time(ts):
     return d.strftime("%d %b %Y")
 
 
+_KNOWN = {"Desktop": "B4BFCC3A-DB2C-424C-B029-7FE99A87C641", "Documents": "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "Downloads": "374DE290-123F-4565-9164-39C4925E467B",
+          "Pictures": "33E28130-4E1E-4676-835A-98395C3BC3BB", "Music": "4BD8D571-6D19-48D3-BE97-422220080E43", "Videos": "18989B1D-99B5-455B-841C-AB7C74E4DDFC"}
+
+
+def known_folder(name):
+    """A personal folder: on Windows its real place (it may be moved to OneDrive), elsewhere the XDG setting, else a folder of that name in Home."""
+    home = Path.home()
+    if WIN and name in _KNOWN:
+        try:
+            import ctypes
+            from ctypes import wintypes
+            g = ctypes.c_byte * 16; guid = g(); ctypes.windll.ole32.CLSIDFromString(ctypes.c_wchar_p("{" + _KNOWN[name] + "}"), ctypes.byref(guid))
+            out = ctypes.c_wchar_p(); ctypes.windll.shell32.SHGetKnownFolderPath.argtypes = [ctypes.c_void_p, wintypes.DWORD, wintypes.HANDLE, ctypes.POINTER(ctypes.c_wchar_p)]
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(out)) == 0 and out.value:
+                p = Path(out.value); ctypes.windll.ole32.CoTaskMemFree(out)
+                if p.is_dir(): return p
+        except Exception: pass
+    else:
+        try:
+            for line in (home / ".config" / "user-dirs.dirs").read_text(encoding="utf-8", errors="replace").splitlines():
+                if line.startswith(f"XDG_{name.upper()}_DIR") and "=" in line:
+                    p = Path(os.path.expandvars(line.split("=", 1)[1].strip().strip('"')))
+                    if p.is_dir(): return p
+        except OSError: pass
+    p = home / name
+    return p if p.is_dir() else None
+
+
 def user_dirs():
-    """Home plus the standard folders (from XDG user-dirs when present)."""
-    home = Path.home(); found = {}
-    cfg = home / ".config" / "user-dirs.dirs"
-    try:
-        for line in cfg.read_text(encoding="utf-8", errors="replace").splitlines():
-            if line.startswith("XDG_") and "=" in line:
-                k, v = line.split("=", 1); found[k.replace("XDG_", "").replace("_DIR", "").title()] = Path(os.path.expandvars(v.strip().strip('"')))
-    except OSError: pass
-    out = [("Home", home)]
-    for name in ("Documents", "Music", "Pictures", "Videos", "Downloads"):
-        p = found.get(name) or home / name
-        if p.is_dir(): out.append((name, p))
+    """Home plus the personal folders in the order Windows Explorer lists them: Desktop, Downloads, Documents, Pictures, Music, Videos."""
+    out = [("Home", Path.home())]
+    for name in ("Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos"):
+        p = known_folder(name)
+        if p is not None: out.append((name, p))
     return out
+
+
+def drive_label(root):
+    """'Windows-SSD (C:)' like Explorer (the volume's name, then the letter); other systems: the folder's name."""
+    if WIN:
+        try:
+            import ctypes
+            buf = ctypes.create_unicode_buffer(261)
+            if ctypes.windll.kernel32.GetVolumeInformationW(ctypes.c_wchar_p(str(root)), buf, 261, None, None, None, None, 0) and buf.value:
+                return f"{buf.value} ({str(root)[:2]})"
+            return f"Local Disk ({str(root)[:2]})"
+        except Exception: return str(root)[:2]
+    return Path(root).name or str(root)
 
 
 def volumes():
     out = []
     if WIN:
-        out = [(f"{d}:", Path(f"{d}:\\")) for d in string.ascii_uppercase if Path(f"{d}:\\").exists()]
+        out = [(drive_label(Path(f"{d}:\\")), Path(f"{d}:\\")) for d in string.ascii_uppercase if Path(f"{d}:\\").exists()]
     elif MAC:
         out = [(p.name, p) for p in sorted(Path("/Volumes").glob("*")) if p.is_dir()]
     else:
@@ -67,6 +101,13 @@ def volumes():
             try: out += [(p.name, p) for p in sorted(base.iterdir()) if p.is_dir()]
             except OSError: pass
     return out
+
+
+def disk_text(path):
+    """'83.7 GB free of 200 GB'."""
+    try:
+        u = shutil.disk_usage(path); return f"{fmt_size(u.free)} free of {fmt_size(u.total)}"
+    except OSError: return ""
 
 
 def network_places():
@@ -207,21 +248,36 @@ class FileDialog(tk.Toplevel):
         return im
 
     def _sidebar(self):
+        """The places rail laid out like Windows Explorer: Home and Gallery; the personal folders and pinned (starred) folders; This PC with its drives; Network."""
         P, ctx = self.P, self.ctx
         for w in self.side.winfo_children(): w.destroy()
         self.side_items = []
-        def item(label, loc, glyph):
-            l = tk.Label(self.side, text=f" {glyph}  {label}", bg=P["soft"], fg=P["text"], font=ctx.f_body, anchor="w", cursor="hand2", padx=8, pady=5)
-            l.pack(fill="x", padx=6, pady=1); l.bind("<Button-1>", lambda e, loc=loc: self.goto(loc)); self.side_items.append((l, loc))
+        def line(): tk.Frame(self.side, bg=P["border"], height=1).pack(fill="x", padx=10, pady=5)
+        def item(label, loc, glyph, indent=0, cmd=None):
+            l = tk.Label(self.side, text=" " * indent + f" {glyph}  {label}", bg=P["soft"], fg=P["text"], font=ctx.f_body, anchor="w", cursor="hand2", padx=8, pady=4)
+            l.pack(fill="x", padx=6, pady=0); l.bind("<Button-1>", lambda e, loc=loc, cmd=cmd: cmd() if cmd else self.goto(loc)); self.side_items.append((l, loc))
             l.bind("<Button-3>", lambda e, loc=loc: self.side_menu(e, loc))
-        for label, loc, g in (("Recent", ("recent",), "◷"), ("Starred", ("starred",), "★"), ("Network", ("network",), "⌁"), ("Trash", ("trash",), "♻")): item(label, loc, g)
-        tk.Frame(self.side, bg=P["border"], height=1).pack(fill="x", padx=10, pady=6)
-        for label, p in user_dirs(): item(label, ("dir", p), "⌂" if label == "Home" else "▤")
-        vols = volumes()
-        if vols or not WIN:
-            tk.Frame(self.side, bg=P["border"], height=1).pack(fill="x", padx=10, pady=6)
-            if not WIN: item("Computer", ("dir", Path(Path.home().anchor or "/")), "▣")
-            for label, p in vols: item(label, ("dir", p), "⏏" if not WIN else "▣")
+        dirs = dict(user_dirs()); glyph = {"Home": "⌂", "Desktop": "▭", "Downloads": "⤓", "Documents": "▤", "Pictures": "▧", "Music": "♪", "Videos": "▶"}
+        item("Home", ("dir", dirs["Home"]), glyph["Home"])
+        if "Pictures" in dirs: item("Gallery", ("gallery",), "▨", cmd=lambda: (self.view.set("grid"), self.goto(("dir", dirs["Pictures"]))))
+        line()
+        for label, p in dirs.items():
+            if label != "Home": item(label, ("dir", p), glyph.get(label, "▢"))
+        pinned = [Path(x) for x in self.cfg.get("starred", []) if Path(x).is_dir()]
+        for p in pinned[:12]: item(p.name or str(p), ("dir", p), "▢")
+        line()
+        pc_open = bool(self.cfg.get("fd_pc_open", True))
+        row = tk.Frame(self.side, bg=P["soft"]); row.pack(fill="x", padx=6)
+        arrow = tk.Label(row, text="▾" if pc_open else "▸", bg=P["soft"], fg=P["muted"], font=ctx.f_small, cursor="hand2", width=2); arrow.pack(side="left")
+        arrow.bind("<Button-1>", lambda e: (self.cfg.__setitem__("fd_pc_open", not pc_open), self._sidebar()))
+        l = tk.Label(row, text="  ▭  This PC" if WIN else "  ▭  Computer", bg=P["soft"], fg=P["text"], font=ctx.f_body, anchor="w", cursor="hand2", padx=2, pady=4); l.pack(side="left", fill="x", expand=True)
+        l.bind("<Button-1>", lambda e: self.goto(("pc",))); self.side_items.append((l, ("pc",)))
+        if pc_open:
+            for label, p in volumes(): item(label, ("dir", p), "▬", indent=3)
+        line()
+        item("Network", ("network",), "⌁")
+        line()
+        for label, loc, g in (("Recent", ("recent",), "◷"), ("Starred", ("starred",), "★")) + ((("Trash", ("trash",), "♻"),) if trash_dir() is not None else ()): item(label, loc, g)
         self._side_mark()
 
     def _side_mark(self):
@@ -319,7 +375,7 @@ class FileDialog(tk.Toplevel):
                 if i: sep()
                 seg(n, ("dir", pp), i == len(parts) - 1)
         else:
-            seg({"recent": "Recent", "starred": "Starred", "network": "Network", "trash": "Trash", "search": "Search results"}[kind], self.loc, True)
+            seg({"recent": "Recent", "starred": "Starred", "network": "Network", "trash": "Trash", "search": "Search results", "pc": "This PC" if WIN else "Computer"}[kind], self.loc, True)
         sp = tk.Label(self.bar, text="", bg=P["card"]); sp.pack(side="left", fill="x", expand=True); sp.bind("<Button-1>", lambda e: self.edit_path())
 
     def edit_path(self):
@@ -357,6 +413,10 @@ class FileDialog(tk.Toplevel):
                 e = entry_of(Path(s), str(Path(s).parent))
                 if e: ents.append(e)
         elif kind == "network": ents = [e for e in (entry_of(p, "") for _, p in network_places()) if e]
+        elif kind == "pc":
+            for label, p in volumes():
+                e = Entry(label, p, True, 0, 0.0, disk_text(p))
+                ents.append(e)
         elif kind == "trash": ents = self._trash()
         elif kind == "search": ents = list(self.entries) if hasattr(self, "_keep_search") else []
         self.entries = ents; self.sel = None
@@ -367,8 +427,8 @@ class FileDialog(tk.Toplevel):
         for p, ts in self.cfg.get("recent", []): seen[p] = max(seen.get(p, 0), ts)
         if LINUX:
             try:
-                import xml.etree.ElementTree as ET
-                for b in ET.parse(Path.home() / ".local/share/recently-used.xbel").getroot().iter("bookmark"):
+                from vibesimulation.common import safexml
+                for b in safexml.parse(Path.home() / ".local/share/recently-used.xbel").getroot().iter("bookmark"):
                     u = urlparse(b.get("href", ""))
                     if u.scheme == "file":
                         ts = datetime.datetime.fromisoformat((b.get("modified") or b.get("visited") or "1970-01-01T00:00:00Z").replace("Z", "+00:00")).timestamp()
@@ -425,18 +485,19 @@ class FileDialog(tk.Toplevel):
         tr = self.tree; tr.delete(*tr.get_children())
         tr.column("where", width=220 if virtual else 0, stretch=False)
         arrow = " ▲" if self.sort_asc else " ▼"
-        for c, k in (("size", "size"), ("mod", "mod"), ("where", "where")): tr.heading(c, text={"size": "Size", "mod": "Modified", "where": "Location" if self.loc[0] != "trash" else "Original location"}[k] + (arrow if self.sort_key == k else ""))
+        for c, k in (("size", "size"), ("mod", "mod"), ("where", "where")): tr.heading(c, text={"size": "Size", "mod": "Modified", "where": {"trash": "Original location", "pc": "Free space"}.get(self.loc[0], "Location")}[k] + (arrow if self.sort_key == k else ""))
         tr.heading("#0", text="Name" + (arrow if self.sort_key == "name" else ""))
         starred = set(self.cfg.get("starred", []))
         for i, e in enumerate(self.entries):
-            sz = (f"{e.size} item{'s' if e.size != 1 else ''}" if e.is_dir and self.loc[0] != "trash" else ("" if e.is_dir else fmt_size(e.size)))
-            tr.insert("", "end", iid=str(i), text="  " + e.name, image=self._icon("dir" if e.is_dir else "file"), values=(sz, fmt_time(e.mtime), e.where, "★" if str(e.path) in starred else "☆"),
+            pc = self.loc[0] == "pc"
+            sz = ("" if pc else f"{e.size} item{'s' if e.size != 1 else ''}" if e.is_dir and self.loc[0] != "trash" else ("" if e.is_dir else fmt_size(e.size)))
+            tr.insert("", "end", iid=str(i), text="  " + e.name, image=self._icon("dir" if e.is_dir else "file"), values=(sz, "" if pc else fmt_time(e.mtime), e.where, "★" if str(e.path) in starred else "☆"),
                       tags=() if (self.mode == "save" or e.is_dir or self.want(e.path, False)) else ("dim",))
         self.draw_grid()
         n = len(self.entries)
         if not (self.loc[0] == "trash" and trash_dir() is None):
             self.status.config(text=("" if n else {"recent": "No recent files yet.", "starred": "Nothing is starred. Click the ☆ next to a file to star it.", "trash": "Trash is empty.", "network": "No network locations found (mounted network shares appear here).",
-                                                   "search": "No results.", "dir": "This folder is empty."}.get(self.loc[0], "")) + (f"{n} item{'s' if n != 1 else ''}" if n else ""))
+                                                   "search": "No results.", "pc": "No drives found.", "dir": "This folder is empty."}.get(self.loc[0], "")) + (f"{n} item{'s' if n != 1 else ''}" if n else ""))
 
     def draw_grid(self):
         cv = self.cv; cv.delete("all"); P = self.P

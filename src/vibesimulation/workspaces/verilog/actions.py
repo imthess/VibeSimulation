@@ -38,6 +38,10 @@ class VlsiActions(FileActions):
 
     # ---- the generic names the menus use
     json_save = verilog_save
+
+    def logisim_json_save(self):
+        """The project as a Logisim project file (.json): opens in the Logisim workspace."""
+        FileActions.json_save(self)
     json_open = verilog_open
 
     def new(self):

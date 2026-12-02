@@ -1,0 +1,10 @@
+# VibeSimulation 1.6.1
+
+**Mathematics grows: complex numbers, limits and 3D surfaces** (8 new topics; 25 in all).
+
+- **Complex numbers**: *Complex arithmetic* draws z as arrows on the Argand diagram: add, subtract, multiply (lengths multiply, angles add), divide, powers (a spiral of dots) and n-th roots (a regular polygon), with modulus, argument, conjugate and polar form. *Complex functions* colours the plane by what f(z) does (domain colouring), so zeros and poles show up as knots. *Mandelbrot & Julia sets* can be zoomed and dragged, and the number of steps grows as you zoom. Formulas may use `i`, `z`, `conj`, `re`, `im`, `arg` and the usual functions.
+- **Limits & convergence**: *Limit of a function* finds the limit from both sides (or at ±∞), says plainly when it does not exist (jump, both sides to ±∞, oscillation), shows the hole, a table of approach values and the ε–δ picture: slide ε and the largest δ that works is drawn. *Sequences & series* plots terms or partial sums one by one and says whether they settle down (π²/6, ln 2, e, the harmonic series that does not).
+- **3D & several variables**: *3D surface* z = f(x, y) is a shaded, height-coloured landscape you turn with the mouse (or with the *rotate* slider and Play). *Parametric surfaces* (torus, sphere, Möbius band, helicoid, cone, vase) keep true proportions. *Level curves & gradient* is the flat map of a surface: contour lines, the exact partial derivatives, the gradient arrow pointing uphill, and an optional gradient field.
+- Pictures made of pixels (the colour maps) are recomputed when you stop dragging or zooming; **Save picture** includes them in the .svg when your Tk can export PNG, and the 3-D pictures save as .svg too.
+- Short list names: "Complex functions", "Parametric surfaces", "Differential equations".
+- Tests: `dev/maths_test.py` now has 153 topic examples plus checks of complex arithmetic, limits (including ε–δ), sequences, contour lines, torus and sphere points and gradients; `dev/guitest69.py` covers the 3-D viewer, the rotate slider, colour maps and the error messages.

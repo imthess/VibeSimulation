@@ -69,11 +69,17 @@ class Under:
         (glass pictures are pasted, other widgets are filled with their background)."""
         P = self.ctx.P; im = Image.new("RGB", (max(1, W), max(1, H)), _rgb(self.ctx, P["bg"])); cache = {}; pics = {}
 
-        def pic(photo):
-            if photo not in pics:
-                try: pics[photo] = ImageTk.getimage(photo).convert("RGB")
-                except Exception: pics[photo] = None
-            return pics[photo]
+        def pic(photo, box):
+            """Only the part of a (window-sized) glass picture that is needed, copied inside Tk: converting the whole picture every time was the slow part."""
+            tmp = None
+            try:
+                tmp = tk.PhotoImage(master=self.root); tmp.tk.call(tmp, "copy", photo, "-from", *[int(v) for v in box])
+                return ImageTk.getimage(tmp).convert("RGB")
+            except Exception: return None                                 # noqa: BLE001
+            finally:
+                if tmp is not None:
+                    try: del tmp
+                    except Exception: pass                                # noqa: BLE001
 
         def paint(w):
             for ch in self._children(w, cache):
@@ -81,13 +87,15 @@ class Under:
                 ix0, iy0, ix1, iy1 = max(rx, x0), max(ry, y0), min(rx + cw, x0 + W), min(ry + chh, y0 + H)
                 if not ok or ix0 >= ix1 or iy0 >= iy1: continue
                 photo = getattr(ch, "_gimg", None) if isinstance(ch, tk.Canvas) else getattr(ch, "image", None) if isinstance(ch, tk.Label) else None
-                src = pic(photo) if photo is not None else None
+                cx1, cy1 = ix1 - rx, iy1 - ry
+                if photo is not None:
+                    try: cx1, cy1 = min(cx1, photo.width()), min(cy1, photo.height())
+                    except tk.TclError: photo = None
+                src = pic(photo, (ix0 - rx, iy0 - ry, cx1, cy1)) if (photo is not None and cx1 > ix0 - rx and cy1 > iy0 - ry) else None
                 try: bg = _rgb(self.ctx, ch.cget("bg"))
                 except (tk.TclError, AttributeError): bg = _rgb(self.ctx, P["card"])
                 im.paste(bg, (ix0 - x0, iy0 - y0, ix1 - x0, iy1 - y0))
-                if src is not None:
-                    cx1, cy1 = min(ix1 - rx, src.width), min(iy1 - ry, src.height)
-                    if cx1 > ix0 - rx and cy1 > iy0 - ry: im.paste(src.crop((ix0 - rx, iy0 - ry, cx1, cy1)), (ix0 - x0, iy0 - y0))
+                if src is not None: im.paste(src, (ix0 - x0, iy0 - y0))
                 paint(ch)
         paint(self.root); return im
 

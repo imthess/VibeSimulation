@@ -1,7 +1,6 @@
 """UiContext: what every widget needs - palette, fonts, dialogs, saved settings."""
 import json
 import time
-import tkinter as tk
 from pathlib import Path
 
 from vibesimulation.ui.window.dialogs import Dialog
@@ -38,10 +37,15 @@ class UiContext(Theme):
     def say(self, title, msg, parent=None):
         if title == "Saved" and "\n" not in msg:
             return self.toast("Saved  ·  " + msg, "ok")
+        from vibesimulation.common.interactions import record
+        record("page", f"a message appeared: “{title}”", str(getattr(self.root, "_vs_page", "")))
         Dialog(self, title, msg, parent).wait_window()
 
     def ask(self, title, msg, parent=None):
-        d = Dialog(self, title, msg, parent, ask=True); d.wait_window(); return bool(d.result)
+        from vibesimulation.common.interactions import record
+        record("page", f"asked: “{title}”", str(getattr(self.root, "_vs_page", "")))
+        d = Dialog(self, title, msg, parent, ask=True); d.wait_window()
+        record("click", f"answered “{title}”: " + ("yes" if d.result else "no"), str(getattr(self.root, "_vs_page", ""))); return bool(d.result)
 
     def ask_string(self, title, msg, initial=""):
         d = Dialog(self, title, msg, field=initial); d.wait_window(); return d.result
@@ -57,7 +61,10 @@ class UiContext(Theme):
         d = FormDialog(self, title, msg, fields, check); d.wait_window(); return d.result
 
     def choose_file(self, mode, title, exts, name=""):
+        from vibesimulation.common.interactions import record
+        record("page", f"opened the file dialog: “{title}”", str(getattr(self.root, "_vs_page", "")))
         d = FileDialog(self, mode, title, exts, self.cfg.get("last_dir"), name); d.wait_window()
+        record("file", (f"chose the file {Path(d.result).name}" if d.result else "closed the file dialog without choosing"), str(getattr(self.root, "_vs_page", "")))
         if d.result:
             self.cfg["last_dir"] = str(Path(d.result).parent); self.add_recent(d.result)
         return d.result

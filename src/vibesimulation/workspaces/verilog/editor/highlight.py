@@ -2,7 +2,7 @@
 import re
 
 KEYWORDS = frozenset(("module endmodule input output inout wire reg integer signed assign always initial begin end if else case casez casex endcase "
-                      "default posedge negedge or and nand nor xor xnor not buf parameter localparam supply0 supply1 tri "
+                      "default posedge negedge or and fork join join_any join_none event real realtime nand nor xor xnor not buf parameter localparam supply0 supply1 tri "
                       "function endfunction task endtask for while repeat forever generate endgenerate genvar time wait disable automatic").split())
 
 _TOKEN = re.compile(r"//[^\n]*|/\*.*?\*/|\"[^\"\n]*\"|\b\d*'[sS]?[bBoOdDhH][0-9a-fA-FxXzZ_?]+|\b\d+\b|\$\w+|\bvs_\w+|\b[A-Za-z_]\w*\b", re.S)

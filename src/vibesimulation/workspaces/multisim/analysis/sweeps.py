@@ -1,6 +1,5 @@
 """Parameter sweep and temperature sweep: measure the circuit again and again while one thing changes.
 (``analysis.sweep`` is the older DC sweep of one source or resistor; these two use any part setting and any measurement from ``measure``.)"""
-import math
 
 import vibesimulation.workspaces.multisim.analysis.measure as M
 import vibesimulation.workspaces.multisim.analysis.thermal as thermal

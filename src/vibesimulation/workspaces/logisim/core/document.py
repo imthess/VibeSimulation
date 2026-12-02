@@ -131,11 +131,9 @@ class Document(Subject):
                 if getattr(p, "is_sub", False) and p.attrs["circuit"] == old: p.attrs["circuit"] = new
         self._rewrite(fix)
         self.circuits = {(new if n == old else n): e for n, e in self.circuits.items()}
-        was = self.cur
         if self.cur == old: self.cur = new
         self._publish()
-        if self.cur != was or True:
-            e = self.circuits[self.cur]; self.set_text(e["text"], record=False, state=e["state"] or {})
+        e = self.circuits[self.cur]; self.set_text(e["text"], record=False, state=e["state"] or {})
         self.notify("circuits"); return None
 
     def delete_circuit(self, name):

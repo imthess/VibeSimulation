@@ -1,5 +1,5 @@
 """Bit extender (Logisim: Wiring > Bit Extender): makes a signal wider or narrower."""
-from vibesimulation.workspaces.logisim.core.bits import mask, to_signed
+from vibesimulation.workspaces.logisim.core.bits import mask
 from vibesimulation.workspaces.logisim.core.model import Attr, Component, make_port
 from vibesimulation.common.render import FILL, OUTLINE
 from vibesimulation.workspaces.logisim.components.registry import register

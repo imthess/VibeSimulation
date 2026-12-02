@@ -1,0 +1,10 @@
+# VibeSimulation 1.6.4
+
+**New: one "Mathematics" tab for everything mathematical, with Python one click away in both directions.**
+- **Topics, Calculator and Lab are now one thing.** The topic list has the Calculator, equations, graphs, 3-D, statistics ... and, as the entry *Lab · MATLAB-style* under "Workspace", the MATLAB-style Lab (it opens in the same tab; **◂ Topics** goes back). Along the top there are only two sides now: **Mathematics** (Ctrl+7) and **Python** (Ctrl+8); Ctrl+9 opens the Lab.
+- **Mathematics → Python.** **Python code ▸** writes the Python for the problem on screen into the Python editor, under a banner `# ---- from Mathematics: <title> ----`, without touching your existing code. It works for the Calculator (expressions, `diff`, `integrate`, `solve`, `limit`, `sum`), for the plotter, derivative, area, Newton, quadratic, Taylor, ODE, normal distribution, regression, matrix, linear systems, parametric/polar curves, 3-D surfaces, complex numbers, units and number theory (other topics get their inputs as variables), and for a Lab script (simple lines become Python, anything else runs through `lab.eval`). The code uses only the standard library; NumPy, Matplotlib and SymPy are used when installed.
+- **Python → Mathematics.** **◂ Math from code** reads the Python code (or just the selection) and lists the maths in it: functions that return a formula (`def f(x): return x**3 - 3*x`), lambdas, expressions, constants, equations (`assert x**2 - 2 == 0`) and matrices. Pick one and open it as a plot, derivative, area, equation solution, in the Calculator, or in the Lab (`f = @(x) x.^3 - 3.*x`). Nothing in your code is run to do this.
+- This conversion is plain text work in its own module (`workspaces/pybridge/mathcode.py`), so other tabs (Verilog, SystemVerilog, Logisim, Multisim) can reuse it later.
+- The previous release is now numbered 1.6.3 (it was announced as 1.7.0).
+- Tests: new `dev/mathcode_test.py` (104 checks: round trips, every topic's generated code compiles and runs) and `dev/guitest71.py`.
+

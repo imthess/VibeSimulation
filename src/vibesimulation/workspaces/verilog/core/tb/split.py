@@ -65,6 +65,7 @@ class Design:
     pins_in: list = field(default_factory=list)      # variables that drive the circuit
     pins_out: list = field(default_factory=list)     # nets the circuit drives
     local_arrays: set = field(default_factory=set)
+    resolved: dict = field(default_factory=dict)     # wire -> [driver expressions]: tri-state / multi-driver nets, resolved by the simulator (z, x)
 
 
 def split(mod):
@@ -77,6 +78,22 @@ def split(mod):
     arrays = {nm for it in nets for nm in it.arrays}
     written = assigned_in(procs, tasks)
     used_by_procs = names_in(procs)
+    # nets with a tri-state driver (`en ? d : 'bz`) or several drivers are resolved bit by bit (z, conflicts -> x) by the simulator
+    wires = {nm for it in nets if it.netkind in ("wire", "tri") for nm, _, _ in it.names if nm not in it.arrays}
+    by_net = {}
+    for it in rest:
+        if it.kind == "assign" and it.lhs.kind == "id" and it.lhs.name in wires: by_net.setdefault(it.lhs.name, []).append(it)
+    for it in nets:                                  # `wire w = expr;` is an assign, too
+        if it.netkind in ("wire", "tri"):
+            for nm, init, ln in it.names:
+                if init is not None and nm not in it.arrays: by_net.setdefault(nm, []).append(N("assign", ln, lhs=N("id", ln, name=nm), rhs=init))
+    prog_arrays = arrays & used_by_procs             # memories only the program can see: a wire that reads one is evaluated by the simulator
+    def has_z(e): return any(n.kind == "num" and n.num.zmask for n in walk(e))
+    def reads_prog(e): return bool(names_in(e) & prog_arrays)
+    resolved = {nm: [a.rhs for a in its] for nm, its in by_net.items() if len(its) > 1 or any(has_z(a.rhs) or reads_prog(a.rhs) for a in its)}
+    rest = [it for it in rest if not (it.kind == "assign" and it.lhs.kind == "id" and it.lhs.name in resolved)]
+    regnames |= set(resolved)
+    for exprs in resolved.values(): used_by_procs |= set().union(*[names_in(e) for e in exprs])        # the simulator reads these, like a process
     circuit_items = [it for it in rest if it.kind not in ("function", "task", "net")]
     used_by_circuit = names_in(circuit_items)
     for a in arrays & used_by_procs:
@@ -85,23 +102,26 @@ def split(mod):
     driven = set()
     for it in nets:
         if it.netkind not in REGKINDS: driven |= {nm for nm, init, _ in it.names if init is not None}
+    flat = []                                        # generate blocks drive nets, too (their items are looked at where they sit)
     for it in circuit_items:
+        flat += [n for n in walk(it) if n.kind in ("assign", "gate", "inst", "always")] if it.kind in ("genfor", "genif", "gencase", "genblock") else [it]
+    for it in flat:
         if it.kind == "assign": driven |= lvalue_names(it.lhs)
         elif it.kind == "gate": driven |= lvalue_names(it.conns[0]) if it.gate not in ("not", "buf") else set().union(*[lvalue_names(c) for c in it.conns[:-1]])
         elif it.kind == "inst":
             for _, e in it.conns:
                 if e is not None: driven |= lvalue_names(e)
         elif it.kind == "always": driven |= assigned_in(it.body, {})
-    circ_regs = {n for it in circuit_items if it.kind == "always" for n in assigned_in(it.body, {})}
+    circ_regs = {n for it in flat if it.kind == "always" for n in assigned_in(it.body, {})}
     pins_in = sorted(n for n in regnames if n in used_by_circuit and n not in circ_regs and n not in arrays)
-    pins_out = sorted(n for n in netnames if n in driven and n not in pins_in and n not in arrays and n not in written)
+    pins_out = sorted(n for n in netnames if n in driven and n not in pins_in and n not in arrays and n not in written and n not in resolved)
     cleaned = []
     for it in rest:
         if it.kind == "net":
             names = []; arr = dict(it.arrays)
             for nm, init, ln in it.names:
                 if nm in arrays and nm in used_by_procs: arr.pop(nm, None); continue
-                names.append((nm, None if nm in written or nm in pins_in or (it.netkind in REGKINDS and nm in used_by_procs and nm not in used_by_circuit) else init, ln))
+                names.append((nm, None if nm in written or nm in pins_in or nm in resolved or (it.netkind in REGKINDS and nm in used_by_procs and nm not in used_by_circuit) else init, ln))
             if names: cleaned.append(N("net", it.line, netkind=it.netkind, signed=it.signed, rng=it.rng, names=names, arrays=arr))
         else: cleaned.append(it)
     new = N("module", mod.line, name=mod.name, ports=list(mod.ports), items=cleaned, header=list(mod.header), params=list(mod.params))
@@ -111,4 +131,4 @@ def split(mod):
         if new.ports: new.ports += extra
         else:
             new.header += [p.name for p in extra]; new.items = [N("portdecl", mod.line, ports=extra)] + new.items
-    return Design(new, mod, procs, pins_in, pins_out, {a for a in arrays if a in used_by_procs})
+    return Design(new, mod, procs, pins_in, pins_out, {a for a in arrays if a in used_by_procs}, resolved)

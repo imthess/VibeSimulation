@@ -9,23 +9,27 @@ from dataclasses import dataclass, field
 
 from vibesimulation.common.render import OUTLINE
 
+from vibesimulation.workspaces.logisim.ic.colors import DIM
 from vibesimulation.workspaces.logisim.ic.mapper import GND, TIES, VCC
 
-PIN_DY = 26                  # distance between two pins of a chip (Logisim's chips use 20, too)
+PIN_DY = 30                  # distance between two pins of a chip: pins, wires and lanes sit on Logisim's 10-unit grid
 CHIP_W = 44                  # width of a chip body in the IC view (like Logisim's TTL chips)
 XRAY_W = 210                 # width of a chip body in the X-ray view (room for the gates inside)
 XRAY_DY = 34                 # pin distance in the X-ray view
 BODY_W = 92                  # width of a function block (a part without a 74xx chip)
 BLOCK_DY = 15
 PAD = 24                     # space left and right of a body for the power ties
-PINW = 4                     # half the size of a pin square
-LANE = 7                     # distance between two vertical wires in a channel
+PINW = 3.2                   # half the height of a pin leg
+LEG = 8                      # a pin is a short metal leg this long; its wire starts exactly at the tip of the leg (no gap)
+BUS = 10                     # distance between two bus wires above / below the chips
+LANE = 10                    # distance between two vertical wires in a channel (the Logisim grid)
 ROW_GAP = 30
 TOP = 30                     # space for the title above a chip
 INK, SOFT = "#e5e7eb", "#9ca3af"
 BODY, BODY_EDGE, PINC = "#4a4d55", "#15161a", "#d4d4d8"
 ON, OFF, UNK = "#22c55e", "#15803d", "#3b82f6"
 PWR_RED, PWR_BLUE = "#ef4444", "#60a5fa"
+WIRE_EDGE = "#1f2937"        # thin dark outline round a wire the user coloured, so white and yellow stay visible
 
 
 @dataclass
@@ -112,6 +116,58 @@ def _block_node(e):
     return Node("block", e.ref, e.label if len(e.label) < 26 else e.label[:24] + "…", BODY_W, TOP + 20 + rows * BLOCK_DY, pins, ext=e, top=TOP - 6, bot=TOP + 14 + rows * BLOCK_DY - 6, pitch=BLOCK_DY)
 
 
+def _crossings(verts, horis):
+    """Number of places where a vertical wire piece of one net crosses a horizontal piece of another.  verts: (net, x, y1, y2), horis: (net, y, x1, x2)."""
+    n = 0
+    for vn, x, y1, y2 in verts:
+        for hn, y, x1, x2 in horis:
+            if vn != hn and x1 < x < x2 and y1 < y < y2: n += 1
+    return n
+
+
+def _improve(order, cost, passes=4):
+    """Hill climb: swap neighbours while that lowers cost(order) (a plain list is edited in place)."""
+    best = cost(order)
+    for _ in range(passes):
+        moved = False
+        for i in range(len(order) - 1):
+            order[i], order[i + 1] = order[i + 1], order[i]
+            c = cost(order)
+            if c < best: best = c; moved = True
+            else: order[i], order[i + 1] = order[i + 1], order[i]
+        if not moved or best == 0: break
+    return order
+
+
+def _sort_columns(cols, nets_of, order):
+    """Stack the chips of every column so that wires between neighbouring columns cross as little as possible (barycentre sweeps).
+    Chips the user dragged (in order) keep their place; terminals are not moved."""
+    movable = {c: [n for n in ns if n.kind in ("chip", "block") and n.ref not in order] for c, ns in cols.items()}
+    if not any(len(v) > 1 for v in movable.values()): return
+    where = {}
+    def place():
+        for c, ns in cols.items():
+            y = 0.0
+            for n in ns:
+                where[n.ref] = y + n.h / 2; y += n.h + ROW_GAP
+    others = {}
+    for net, ends in nets_of.items():
+        for n, _p in ends: others.setdefault(n.ref, []).append([m.ref for m, _q in ends if m.ref != n.ref])
+    place()
+    cs = sorted(cols)
+    for sweep in range(6):
+        for c in (cs if sweep % 2 == 0 else cs[::-1]):
+            ns = cols[c]; mv = movable[c]
+            if len(mv) < 2: continue
+            key = {}
+            for n in mv:
+                ys = [where[r] for grp in others.get(n.ref, []) for r in grp]
+                key[n.ref] = sum(ys) / len(ys) if ys else where[n.ref]
+            slots = [i for i, n in enumerate(ns) if n in mv]
+            for i, n in zip(slots, sorted(mv, key=lambda n: (key[n.ref], n.ref))): ns[i] = n
+            place()
+
+
 def layout(plan, xray=False, order=None, pos=None):
     """order: ref -> sort key (what the user dragged); chips of a column are stacked in that order."""
     order = order or {}
@@ -142,6 +198,8 @@ def layout(plan, xray=False, order=None, pos=None):
                 d = max((depth[r] for r in drivers[p.net] if r != n.ref), default=-1) + 1
                 if d > depth[n.ref] and d <= len(body): depth[n.ref] = d; moved = True
         if not moved: break
+    dense = {d: i for i, d in enumerate(sorted(set(depth.values())))}          # no empty columns between the chips
+    for r in depth: depth[r] = dense[depth[r]]
     ncols = max(depth.values(), default=0) + 1
     for n in body: n.col = depth[n.ref]
     for n in nodes:
@@ -162,7 +220,6 @@ def layout(plan, xray=False, order=None, pos=None):
     for net, g in groups.items():
         for ch in g: count[ch] = count.get(ch, 0) + 1
     multi = [net for net, g in groups.items() if len(g) > 1]
-    bus_h = len(multi) * 6 + (14 if multi else 0)
 
     # ---- positions
     colw = {}
@@ -177,44 +234,96 @@ def layout(plan, xray=False, order=None, pos=None):
     width = x + 10
     cols = {}
     for n in nodes: cols.setdefault(n.col, []).append(n)
-    height = 40.0
     for c, ns in cols.items():
-        y = 24.0 + bus_h
         ns.sort(key=lambda n: order.get(n.ref, 1e9))          # (python's sort is stable: the automatic order stays where nothing was dragged)
+    _sort_columns(cols, nets_of, order)                      # chips in the order that makes the wires cross least
+    for c, ns in cols.items():
+        y = 24.0
         for n in ns:
-            n.y = y; y += n.h + ROW_GAP
-        height = max(height, y)
+            n.y = y; y += n.h + (30 - n.h if n.kind in ("in", "out") else ROW_GAP)
     for n in nodes:
         n.x = xs["in"] if n.kind == "in" else xs["out"] if n.kind == "out" else xs[n.col] + PAD
     for kind in ("in", "out"):                               # terminals keep the order of the circuit (A, B, C ...), top to bottom
-        y = 24.0 + bus_h
+        y = 24.0
         for n in [n for n in nodes if n.kind == kind]:
             n.y = y; y += 30
-        height = max(height, y)
-    height += 20
+
+    # ---- a net that touches several channels is joined by a bus: above the chips (nets that sit high) or below them (nets that sit low)
+    def pin_y(n, p): return n.y + p.dy
+    mid = (max((n.y + n.h for n in nodes), default=0) + 24) / 2
+    side = {net: ("T" if sum(pin_y(n, p) for ch in groups[net].values() for n, p in ch) / sum(len(ch) for ch in groups[net].values()) < mid else "B") for net in multi}
+    ntop = sum(1 for v in side.values() if v == "T"); nbot = len(multi) - ntop
+    top_h = ntop * BUS + (14 if ntop else 0)
+    for n in nodes: n.y += top_h
+    base_b = max((n.y + n.h for n in nodes), default=0) + 12
+    height = base_b + nbot * BUS + 24
 
     # ---- wires
     pin_xy = {}
     for n in nodes:
         for p in n.pins:
-            if n.kind == "in": pin_xy[(n.ref, p.key)] = (n.x + n.w + 10, n.y + p.dy)
-            elif n.kind == "out": pin_xy[(n.ref, p.key)] = (n.x - 10, n.y + p.dy)
-            else: pin_xy[(n.ref, p.key)] = ((n.x - PINW - 1) if p.side == "L" else (n.x + n.w + PINW + 1), n.y + p.dy)
+            if n.kind == "in": pin_xy[(n.ref, p.key)] = (n.x + n.w, n.y + p.dy)               # the connector dot of a terminal: the wire starts on it
+            elif n.kind == "out": pin_xy[(n.ref, p.key)] = (n.x, n.y + p.dy)
+            else: pin_xy[(n.ref, p.key)] = ((n.x - LEG) if p.side == "L" else (n.x + n.w + LEG), n.y + p.dy)
     nid_of = {net: i for i, net in enumerate(sorted(nets_of, key=str))}
-    lane_of = {}                                             # (channel, net) -> lane, ordered by height to cross as little as possible
+    BIG = 1e6
+
+    def spans(net, ch):
+        ys = [pin_xy[(n.ref, p.key)][1] for n, p in groups[net][ch]]
+        lo, hi = min(ys), max(ys)
+        if net in side: lo, hi = (-BIG, hi) if side[net] == "T" else (lo, BIG)           # the trunk runs on to its bus (crossing test only)
+        return ys, lo, hi
+
+    def channel_cost(ch, here):
+        verts, horis = [], []
+        for k, net in enumerate(here):
+            xt = chan_x[ch] + 18 + k * LANE
+            _ys, lo, hi = spans(net, ch)
+            verts.append((net, xt, lo, hi))
+            for n, p in groups[net][ch]:
+                px, py = pin_xy[(n.ref, p.key)]; horis.append((net, py, min(px, xt), max(px, xt)))
+        return _crossings(verts, horis)
+
+    lane_of = {}                                             # (channel, net) -> lane
     for ch in range(-1, ncols):
         here = [net for net, g in groups.items() if ch in g]
         here.sort(key=lambda net: sum(pin_xy[(n.ref, p.key)][1] for n, p in groups[net][ch]) / len(groups[net][ch]))
+        if 1 < len(here) <= 40: _improve(here, lambda o, ch=ch: channel_cost(ch, o))
         for k, net in enumerate(here): lane_of[(ch, net)] = k
-    bus_y = {net: 14 + k * 6 for k, net in enumerate(multi)}
+    trunk_x = {(net, ch): chan_x[ch] + 18 + lane_of[(ch, net)] * LANE for net, g in groups.items() for ch in g}
+
+    def bus_levels(top, bot):
+        y = {}
+        for k, net in enumerate(top): y[net] = 14 + k * BUS                       # first = outermost = highest
+        for k, net in enumerate(bot): y[net] = base_b + (len(bot) - 1 - k) * BUS     # first = outermost = lowest
+        return y
+
+    def bus_cost(top, bot):
+        by = bus_levels(top, bot); verts, horis = [], []
+        for net, g in groups.items():
+            for ch in g:
+                ys, lo, hi = spans(net, ch)
+                if net in by: lo, hi = (by[net], max(ys)) if side[net] == "T" else (min(ys), by[net])
+                verts.append((net, trunk_x[(net, ch)], lo, hi))
+            if net in by:
+                xs_ = [trunk_x[(net, ch)] for ch in g]; horis.append((net, by[net], min(xs_), max(xs_)))
+        return _crossings(verts, horis)
+
+    def extent(net):
+        xs_ = [trunk_x[(net, ch)] for ch in groups[net]]; return max(xs_) - min(xs_)
+    top = sorted((n for n in multi if side[n] == "T"), key=lambda n: -extent(n))        # wide buses outside, narrow ones nested inside them
+    bot = sorted((n for n in multi if side[n] == "B"), key=lambda n: -extent(n))
+    if multi and len(multi) <= 60:
+        _improve(top, lambda o: bus_cost(o, bot)); _improve(bot, lambda o: bus_cost(top, o))
+    bus_y = bus_levels(top, bot)
     wires = []
     for net, g in groups.items():
         segs, dots, trunks = [], [], []
         for ch, ends in g.items():
-            xt = chan_x[ch] + 18 + lane_of[(ch, net)] * LANE
+            xt = trunk_x[(net, ch)]
             ys = [pin_xy[(n.ref, p.key)][1] for n, p in ends]
             lo, hi = min(ys), max(ys)
-            if net in bus_y: lo = min(lo, bus_y[net])
+            if net in bus_y: lo, hi = min(lo, bus_y[net]), max(hi, bus_y[net])
             if hi > lo: segs.append([(xt, lo), (xt, hi)])
             for (n, p), y in zip(ends, ys):
                 segs.append([(pin_xy[(n.ref, p.key)][0], y), (xt, y)])
@@ -259,40 +368,60 @@ def _apply_moves(sch, pos, nets_of):
     sch.width = max(sch.width, max(n.x + n.w + 60 for n in sch.nodes)); sch.height = max(sch.height, max(n.y + n.h + 30 for n in sch.nodes))
 
 
-def _want_y(n, nets_of):
-    ys = []
-    for p in n.pins:
-        for o, q in nets_of.get(p.net, []):
-            if o is not n and o.kind in ("chip", "block"): ys.append(o.y + q.dy)
-    return sum(ys) / len(ys) if ys else n.y
-
 
 # =====================================================================================================================
 def net_color(v):
     return ON if v == 1 else OFF if v == 0 else UNK
 
 
-def draw(r, sch, value=None, sel=None, hot=None):
-    """value(net) -> 0 / 1 / None gives the live colour; sel is the number of the highlighted net; hot the net whose pins get a yellow ring."""
+def draw(r, sch, value=None, sel=None, hot=None, colors=None, focus=None):
+    """value(net) -> 0 / 1 / None gives the live colour; sel is the number of the highlighted net; hot the net whose pins get a yellow ring.
+    colors: {signal name: "#rrggbb"} wires the user coloured (they replace the live colour); focus: the number of one wire to trace - every
+    other wire is greyed out."""
     value = value or (lambda net: None)
+    colors = colors or {}
     for n in sch.nodes:
         if n.kind == "chip": _chip(r, sch, n, value, hot)
         elif n.kind == "block": _block(r, sch, n, value)
         else: _terminal(r, n, value)
     for w in sch.wires:
-        v = value(w.net); col = net_color(v) if v is not None else UNK
+        v = value(w.net); live = net_color(v) if v is not None else UNK
         tags = ("wire", f"net:{w.nid}")
-        hot_w = sel is not None and w.nid == sel
+        hot_w = sel is not None and (w.nid in sel if isinstance(sel, (set, frozenset)) else w.nid == sel)
+        dim = focus is not None and w.nid != focus
+        own = colors.get(w.name)
+        col = DIM if dim else (own or live)
+        edge = None if dim else (WIRE_EDGE if own else None)
+        wide = 3.6 if (focus is not None and not dim) else 2.4
         for s in w.segs:
             if hot_w: r.line(s, 6, "#facc15", tags)
-            r.line(s, 2.4, col, tags)
-        for d in w.dots: r.circle(d[0], d[1], 2.8, col, col, 0.5, tags)
-    for n in sch.nodes:                                                  # short leads on the pins of a chip
+            if edge: r.line(s, wide + 1.6, edge, tags)
+            r.line(s, wide, col, tags)
+        for d in w.dots:
+            if edge: r.circle(d[0], d[1], 3.6, edge, edge, 0.5, tags)
+            r.circle(d[0], d[1], 2.8, col, col, 0.5, tags)
+    for n in sch.nodes:
+        if n.kind in ("in", "out"): _connector(r, n, value, colors, focus, sch)
+    for n in sch.nodes:                                                  # the signal inside each pin leg, up to the tip where the wire starts
         if n.kind not in ("chip", "block"): continue
         for p in n.pins:
             if p.net is None or p.net in TIES: continue
-            x, y = sch.pin_xy[(n.ref, p.key)]; edge = n.x if p.side == "L" else n.x + n.w
-            r.line([(edge, y), (x, y)], 2.4, net_color(value(p.net)) if value(p.net) is not None else UNK)
+            x, y = sch.pin_xy[(n.ref, p.key)]; edge_x = n.x if p.side == "L" else n.x + n.w
+            v = value(p.net); live = net_color(v) if v is not None else UNK
+            if focus is not None and sch.nid_of.get(p.net) != focus: col, edge = DIM, None
+            else:
+                own = colors.get(sch.plan.name(p.net)); col, edge = own or live, (WIRE_EDGE if own else None)
+            if edge: r.line([(edge_x, y), (x, y)], 4.0, edge)
+            r.line([(edge_x, y), (x, y)], 2.4, col)
+    if not sch.xray:                                                     # the signal's name above the leg of the pin that drives it (trace a wire by name)
+        for n in sch.nodes:
+            if n.kind != "chip": continue
+            for p in n.pins:
+                if not p.out or p.net is None or p.net in TIES: continue
+                if sch.nid_of.get(p.net) is None: continue
+                x, y = sch.pin_xy[(n.ref, p.key)]
+                if focus is not None and sch.nid_of.get(p.net) != focus: continue
+                r.text(x + (-3 if p.side == "L" else 3), y - 7, sch.plan.name(p.net), 7.5, MUTED_LABEL, True, "se" if p.side == "L" else "sw")
 
 
 def tie_paths(sch, n):
@@ -302,7 +431,7 @@ def tie_paths(sch, n):
     cat = ch.chip; body_top, body_bot = n.y + n.top - 7, n.y + n.bot + 7
     for rail, pin in ((VCC, cat.vcc), (GND, cat.gnd)):
         pw = next(p for p in n.pins if p.key == str(pin)); sx, sy = sch.pin_xy[(n.ref, pw.key)]
-        def lane(side, k): return (n.x - PINW - 1 - 5 - k * 5) if side == "L" else (n.x + n.w + PINW + 1 + 5 + k * 5)
+        def lane(side, k): return (n.x - LEG - 5 - k * 5) if side == "L" else (n.x + n.w + LEG + 5 + k * 5)
         k = 0 if rail == GND else 1
         for p in n.pins:
             if p.net != rail or p.key == pw.key: continue
@@ -346,8 +475,8 @@ def _chip(r, sch, n, value, hot):
         col = PWR_RED if p.net == VCC else PWR_BLUE if p.net == GND else None
         same = hot is not None and p.net == hot and not tie
         ring = (ch.ref, int(p.key)) in plan.edited
-        r.rect(edge - PINW, y - PINW, edge + PINW, y + PINW, "#facc15" if same else (col if (tie and p.key not in (str(ch.chip.vcc), str(ch.chip.gnd))) else PINC),
-               "#f97316" if ring else "#facc15" if same else "#6b7280", 2.2 if (ring or same) else 0.8, ("pin", f"pin:{ch.ref}:{p.key}"))
+        _leg(r, edge, edge - LEG if p.side == "L" else edge + LEG, y, "#facc15" if same else (col if (tie and p.key not in (str(ch.chip.vcc), str(ch.chip.gnd))) else PINC),
+             "#f97316" if ring else "#facc15" if same else "#6b7280", 2.2 if (ring or same) else 0.8, ("pin", f"pin:{ch.ref}:{p.key}"))
         if n.xray: r.text(edge + (9 if p.side == "L" else -9), y, p.key, 6.5, "#e5e7eb", True, "w" if p.side == "L" else "e", ("pin", f"pin:{ch.ref}:{p.key}"))
     if ch.used() < len(ch.slots):
         r.text(x0 + n.w / 2, y1 + (27 if n.xray else 12), f"{ch.used()}/{len(ch.slots)} gates used", 8.5, "muted", False, "n")
@@ -360,29 +489,58 @@ def _block(r, sch, n, value):
     r.text((x0 + x1) / 2, y0 - 8, n.title, 8.5, OUTLINE, True, "c")
     for p in n.pins:
         edge = x0 if p.side == "L" else x1; x, y = sch.pin_xy[(n.ref, p.key)]
-        r.rect(edge - 3.5, n.y + p.dy - 3.5, edge + 3.5, n.y + p.dy + 3.5, PINC, "#52525b", 0.8, ("pin", f"pin:{n.ref}:{p.key}"))
+        _leg(r, edge, x, n.y + p.dy, PINC, "#52525b", 0.8, ("pin", f"pin:{n.ref}:{p.key}"))
         r.text(edge + (6 if p.side == "L" else -6), n.y + p.dy, p.text, 6.5, "#111827", False, "w" if p.side == "L" else "e")
 
 
 MUTED_LABEL = "#9ca3af"
 
 
+def rrect(x0, y0, x1, y1, rad, steps=5):
+    """Corner points of a rounded rectangle (a polygon both renderers can draw)."""
+    pts = []
+    for cx, cy, a0 in ((x1 - rad, y0 + rad, -90), (x1 - rad, y1 - rad, 0), (x0 + rad, y1 - rad, 90), (x0 + rad, y0 + rad, 180)):
+        for i in range(steps + 1):
+            t = math.radians(a0 + 90 * i / steps); pts.append((cx + rad * math.cos(t), cy + rad * math.sin(t)))
+    return pts
+
+
+def _leg(r, x_edge, x_tip, y, fill, edge, width, tags):
+    """A pin: a short rounded metal leg from the body edge out to the tip where the wire starts."""
+    lo, hi = min(x_edge, x_tip), max(x_edge, x_tip)
+    r.polygon(rrect(lo - (2 if x_tip > x_edge else 0), y - PINW, hi + (0 if x_tip > x_edge else 2), y + PINW, PINW), fill, edge, width, tags)
+
+
 def _terminal(r, n, value):
+    """An input or output pin of the circuit: a rounded plate with the live value, and a round connector on the side the wire leaves from."""
     e = n.ext; v = value(e.pins["out" if n.kind == "in" else "anode"])
-    x0, y0, x1, y1 = n.x, n.y, n.x + n.w, n.y + n.h
+    x0, y0, x1, y1 = n.x, n.y, n.x + n.w, n.y + n.h; ym = (y0 + y1) / 2
+    live = net_color(v) if v is not None else UNK
     if n.kind == "in":
-        r.rect(x0, y0, x1 - 6, y1, "#e4e4e7", "#52525b", 1.3, ("ext", f"ext:{n.ref}"))
-        r.line([(x1 - 6, y0), (x1, y0 + 10), (x1 - 6, y1)], 1.3, "#52525b")
-        r.text(x0 - 4, y0 + 10, n.title, 8.5, OUTLINE, True, "e")
+        bx0, bx1 = x0, x1 - 10
+        r.polygon(rrect(bx0, y0, bx1, y1, 6), "#f4f4f5", "#9ca3af", 1.2, ("ext", f"ext:{n.ref}"))
+        r.line([(bx1, ym), (x1, ym)], 2.4, live, ("ext", f"ext:{n.ref}"))
+        r.text(x0 - 6, ym, n.title, 9, OUTLINE, True, "e")
+        r.text((bx0 + bx1) / 2, ym, "—" if v is None else str(v), 9.5, ON if v == 1 else "#3f3f46", True, "c", ("ext", f"ext:{n.ref}"))
     else:
-        r.rect(x0 + 6, y0, x1, y1, "#e4e4e7", "#52525b", 1.3, ("ext", f"ext:{n.ref}"))
-        r.line([(x0 + 6, y0), (x0, y0 + 10), (x0 + 6, y1)], 1.3, "#52525b")
-        r.text(x1 + 4, y0 + 10, n.title, 8.5, OUTLINE, True, "w")
-    r.text((x0 + x1) / 2 - (3 if n.kind == "in" else -3), y0 + 10, "—" if v is None else str(v), 9, ON if v == 1 else "#3f3f46", True, "c")
+        bx0, bx1 = x0 + 10, x1
+        r.polygon(rrect(bx0, y0, bx1, y1, 6), "#f4f4f5", "#9ca3af", 1.2, ("ext", f"ext:{n.ref}"))
+        r.line([(x0, ym), (bx0, ym)], 2.4, live, ("ext", f"ext:{n.ref}"))
+        r.text(x1 + 6, ym, n.title, 9, OUTLINE, True, "w")
+        r.text((bx0 + bx1) / 2, ym, "—" if v is None else str(v), 9.5, ON if v == 1 else "#3f3f46", True, "c", ("ext", f"ext:{n.ref}"))
 
 
-def to_png(sch, value=None, scale=1.5):
+def _connector(r, n, value, colors, focus, sch):
+    """The round connector at the wire end of a terminal, drawn after the wires so the wire and the terminal meet without a gap."""
+    e = n.ext; net = e.pins["out" if n.kind == "in" else "anode"]; v = value(net)
+    x, y = sch.pin_xy[(n.ref, "out" if n.kind == "in" else "anode")]
+    if focus is not None and sch.nid_of.get(net) != focus: col = DIM
+    else: col = colors.get(sch.plan.name(net)) or (net_color(v) if v is not None else UNK)
+    r.circle(x, y, 4.2, col, "#ffffff", 1.4, ("pin", f"ext:{n.ref}"))
+
+
+def to_png(sch, value=None, scale=1.5, colors=None):
     from vibesimulation.common.png_writer import LIGHT, PilRenderer, canvas
     im, d, tf = canvas(sch.extent(), scale, 12, "#f4f4f5")
-    draw(PilRenderer(d, tf, scale, LIGHT), sch, value)
+    draw(PilRenderer(d, tf, scale, LIGHT), sch, value, colors=colors)
     return im

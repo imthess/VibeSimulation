@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from vibesimulation.workspaces.verilog.export.vcd import to_vcd
+from vibesimulation.workspaces.verilog.export.viewers import find_viewer, open_in_viewer
 from vibesimulation.ui.controls.widgets import Btn
 RADIX = ("hex", "bin", "dec", "signed", "oct")
 
@@ -34,6 +35,7 @@ class WaveformTab(tk.Frame):
         Btn(ctx, self.bar, "Signals…", self.pick, "ghost", padx=8, pady=0, font=ctx.f_small).tip("Choose which signals are drawn").pack(side="left", padx=6)
         Btn(ctx, self.bar, "Clear cursors", self.clear_cursors, "ghost", padx=8, pady=0, font=ctx.f_small).pack(side="left")
         Btn(ctx, self.bar, "Save VCD…", self.save_vcd, "ghost", padx=8, pady=0, font=ctx.f_small).tip("Write the run as a .vcd file for GTKWave, Surfer, ModelSim or Vivado").pack(side="left", padx=6)
+        self.vbtn = Btn(ctx, self.bar, "Open in GTKWave", self.open_external, "ghost", padx=8, pady=0, font=ctx.f_small)      # shown only when a viewer is installed
         self.info = tk.Label(self.bar, text="", font=ctx.f_small, anchor="w"); self.info.pack(side="left", padx=8)
         self.c = tk.Canvas(self, bd=0, highlightthickness=0, height=120); self.c.pack(fill="both", expand=True)
         for ev in ("<Configure>",): self.c.bind(ev, lambda e: self.draw())
@@ -46,7 +48,7 @@ class WaveformTab(tk.Frame):
 
     # ---- data
     def show(self, res):
-        self.res = res; self.names = [n for n in res.order if n in res.waves]; self.hidden &= set(self.names); self.A = self.B = None; self.fit()
+        self.res = res; self.refresh_viewer_button(); self.names = [n for n in res.order if n in res.waves]; self.hidden &= set(self.names); self.A = self.B = None; self.fit()
 
     @property
     def shown(self): return [n for n in self.names if n not in self.hidden]
@@ -69,6 +71,19 @@ class WaveformTab(tk.Frame):
             if n not in self.hidden: lb.selection_set(i)
         lb.pack(padx=10, pady=10)
         lb.bind("<<ListboxSelect>>", lambda e: (setattr(self, "hidden", {self.names[i] for i in range(len(self.names)) if i not in lb.curselection()}), self.draw()))
+
+    def refresh_viewer_button(self):
+        v = find_viewer(); self.vbtn.pack_forget()
+        if v is not None:
+            self.vbtn.configure(text="Open in " + ("GTKWave" if v[0] == "gtkwave" else "Surfer"))
+            self.vbtn.pack(side="left", before=self.info)
+
+    def open_external(self):
+        if not self.res or not self.res.waves: self.ctx.say("Waveform", "Run the design first."); return
+        sc = getattr(self.doc, "sim_settings", None)
+        try: name, path = open_in_viewer(to_vcd(self.res, (sc.timescale if sc else "1ns/1ps").split("/")[0]))
+        except OSError as e: self.ctx.say("Waveform", str(e)); return
+        self.info.config(text=f"{name} was started on {path}")
 
     def save_vcd(self):
         if not self.res or not self.res.waves: self.ctx.say("Waveform", "Run the design first."); return
@@ -141,6 +156,14 @@ class WaveformTab(tk.Frame):
 
     def _fmt(self, v, w):
         if v is None: return "?"
+        if isinstance(v, tuple):                                   # (a, b): some bits are x or z
+            from vibesimulation.workspaces.verilog.core.tb import val4
+            if w == 1: return val4.bin_text(v[0], v[1], 1)
+            r = self.radix
+            if r == "bin": return val4.bin_text(v[0], v[1], w) + "b"
+            if r == "oct": return val4.radix_text(v[0], v[1], w, 3) + "o"
+            if r in ("dec", "signed"): return val4.dec_text(v[0], v[1], w)
+            return val4.radix_text(v[0], v[1], w, 4).upper() + "h"
         if w == 1: return str(v)
         r = self.radix
         if r == "bin": return format(v, f"0{w}b") + "b"
@@ -156,6 +179,10 @@ class WaveformTab(tk.Frame):
             ta, va = pts[k]; tb = pts[k + 1][0]
             xa, xb = max(self.LEFT, self.tx(ta)), min(W, self.tx(tb))
             if xb <= self.LEFT or xa >= W or xb < xa: continue
+            if isinstance(va, tuple):                                  # unknown: a red band, with its text on a bus
+                c.create_rectangle(xa, y0, xb, y1, fill="", outline="#d64545", width=2)
+                if xb - xa > 24 or w == 1: c.create_text((xa + xb) / 2, (y0 + y1) / 2, text=self._fmt(va, w), fill="#d64545", font=self.ctx.f_small)
+                continue
             if w == 1:
                 y = y0 if va else y1; c.create_line(xa, y, xb, y, fill=col, width=2)
                 if k + 1 < len(pts) - 1 and pts[k + 1][1] != va and self.LEFT <= self.tx(tb) <= W: c.create_line(self.tx(tb), y0, self.tx(tb), y1, fill=col, width=2)

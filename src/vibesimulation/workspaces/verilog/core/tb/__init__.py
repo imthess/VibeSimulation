@@ -17,7 +17,7 @@ def find_testbenches(text):
     return [m.name for m in mods if has_processes(m)]
 
 
-def run_testbench(text, top=None, max_time=100000, max_steps=2000000):
+def run_testbench(text, top=None, max_time=100000, max_steps=2000000, x_init=True):
     """Parse, build and run. A mistake in the text comes back as result.error (never raised)."""
     try:
         mods, _ = parse_modules(text)
@@ -26,6 +26,6 @@ def run_testbench(text, top=None, max_time=100000, max_steps=2000000):
             if not tbs: raise VError("there is no testbench in this text: a testbench is a module with an `initial` block, or an `always` block with a delay (#) or a $display", 1)
             top = tbs[-1]
         elif top not in [m.name for m in mods]: raise VError(f"there is no module '{top}'", 1)
-        return Simulation(mods, top, max_time, max_steps).run()
+        return Simulation(mods, top, max_time, max_steps, x_init).run()
     except VError as e:
         r = TBResult(); r.error = e; return r

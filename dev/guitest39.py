@@ -14,7 +14,7 @@ LOGIC = {"inputs": ["A", "B"], "outputs": ["Y"], "gates": [{"id": "g1", "type": 
 w.show("logisim"); w.doc.load_text(json.dumps(LOGIC)); pump()
 # ---- Logisim has only its three boxes and no Verilog
 lg = w.pages["logisim"]
-chk("Logisim page has circuit, json, table only", set(lg.views) == {"circuit", "json", "table"})
+chk("Logisim page has circuit, json, table and the Verilog pane", set(lg.views) == {"circuit", "json", "table", "verilog"})
 chk("Logisim JSON box has no Verilog switch", not hasattr(lg.views["json"], "b_v"))
 chk("Logisim shows JSON", '"AND"' in lg.views["json"].txt.get("1.0", "end"))
 # ---- the VLSI page: three boxes

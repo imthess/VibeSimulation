@@ -2,7 +2,7 @@
 
 ``replace(i, j, new)`` swaps tokens i..j-1, ``insert(i, new)`` adds before token i, ``delete(i, j)`` removes. Edits may not overlap."""
 from vibesimulation.workspaces.verilog.core.lexer import VError
-from vibesimulation.workspaces.systemverilog.core.lexer import Tok, lex
+from vibesimulation.workspaces.systemverilog.core.lexer import lex
 def toks(text, line):
     """Tokens of a snippet of text, all placed on `line` (used to write the replacement for something)."""
     out = [t for t in lex(text) if t.kind != "eof"]

@@ -12,7 +12,7 @@ import vibesimulation.workspaces.multisim.analysis.sweeps as SW
 from vibesimulation.workspaces.multisim.core.units import fmt_si, parse_value
 from vibesimulation.ui.controls.widgets import Btn
 from vibesimulation.workspaces.multisim.results.ac_panels import Base
-from vibesimulation.workspaces.multisim.results.plot import COLORS, Plot
+from vibesimulation.workspaces.multisim.results.plot import Plot
 class SpecBase(Base):
     """Panel with a measurement strip: kind, ac frequency / transient stop and statistic, probe list."""
 
@@ -37,9 +37,6 @@ class SpecBase(Base):
             nets = [i for i, t in enumerate(self.probes.get(0, "end")) if t.startswith("V(")]
             if nets: self.probes.selection_set(nets[-1])
         return True
-
-    def pretty(self, label):
-        return label
 
     def text_table(self, parent, cols, widths):
         box = self.frame(parent); box.columnconfigure(0, weight=1); box.rowconfigure(0, weight=1)

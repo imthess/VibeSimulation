@@ -400,7 +400,7 @@ class Switch(AnalogPart):
 
     def stamp(self, s, volts): s.conductance(self.nodes[0], self.nodes[1], 1.0 / (self.RON if self.is_closed() else self.ROFF))
     def current(self, va, vb, i): return (va - vb) / (self.RON if self.is_closed() else self.ROFF)
-    def spice(self, a, b): return f"R{self.id} {a} {b} {self.RON if self.is_closed() else self.ROFF:g}   * switch, {self.caption()}"
+    def spice(self, a, b): return f"R{self.id} {a} {b} {self.RON if self.is_closed() else self.ROFF:g}   ; switch, {self.caption()}"
 
     def draw(self, r, cx, cy, tags):
         wire(r, cx, cy, -22, 22, tags)
@@ -417,7 +417,7 @@ class Ammeter(AnalogPart):
     def stamp(self, s, volts): s.branch_voltage(self, 0.0)
     def current(self, va, vb, i): return i
     def caption(self, digits=4): return ""
-    def spice(self, a, b): return f"V{self.id} {a} {b} DC 0   * ammeter"
+    def spice(self, a, b): return f"V{self.id} {a} {b} DC 0   ; ammeter"
 
     def draw(self, r, cx, cy, tags):
         wire(r, cx, cy, -20, 20, tags)
@@ -433,7 +433,7 @@ class Voltmeter(AnalogPart):
     def stamp(self, s, volts): s.conductance(self.nodes[0], self.nodes[1], 1e-12)
     def current(self, va, vb, i): return 0.0
     def caption(self, digits=4): return ""
-    def spice(self, a, b): return f"R{self.id} {a} {b} 1e12   * voltmeter"
+    def spice(self, a, b): return f"R{self.id} {a} {b} 1e12   ; voltmeter"
 
     def draw(self, r, cx, cy, tags):
         wire(r, cx, cy, -20, 20, tags)
@@ -462,9 +462,6 @@ class Dependent(AnalogPart):
             if not isinstance(c, str) or not c.strip(): errs.append(f'{self.id}: "control" must be the id of the voltage source or ammeter whose current controls it, e.g. "V1"')
         elif len(self.ctrl_nodes()) != 2: errs.append(f'{self.id}: "control" must be two node names, e.g. ["n1", "n2"] (the voltage between them controls this source)')
         return errs
-
-    def ctrl_part(self, s_or_parts):
-        return next((p for p in s_or_parts if p.id == str(self.extra["control"]).strip()), None)
 
     def caption(self, digits=4):
         c = self.ctrl_nodes(); ref = "I(" + str(self.extra["control"]) + ")" if self.current_controlled else ("?" if len(c) != 2 else (f"V({c[0]})" if c[1] in ("0", "gnd", "GND") else f"V({c[0]},{c[1]})"))

@@ -8,7 +8,6 @@ import itertools
 import random
 
 from vibesimulation.workspaces.logisim.core import sim as SIM
-from vibesimulation.workspaces.logisim.ic import catalog as K
 from vibesimulation.workspaces.logisim.ic.mapper import GND, VCC
 
 SEQ = ("DFF", "JKFF", "DREG", "CNT4", "SIPO8")

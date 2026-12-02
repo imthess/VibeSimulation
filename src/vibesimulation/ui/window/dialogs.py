@@ -1,11 +1,7 @@
 """Themed dialogs: message/question box and an in-app file chooser that looks the same on every system."""
-import os
-import time
 import tkinter as tk
-from pathlib import Path
 from tkinter import ttk
 
-from vibesimulation.ui.look.theme import auto
 from vibesimulation.ui.controls.widgets import Btn
 TkBase = tk
 

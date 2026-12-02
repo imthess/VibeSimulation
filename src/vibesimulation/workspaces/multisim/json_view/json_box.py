@@ -1,5 +1,5 @@
 """Multisim box 2: the analog circuit JSON (same editor as Logisim's JSON box)."""
-from vibesimulation.workspaces.logisim.json_view.json_box import JsonView
+from vibesimulation.ui.views.json_box import JsonView
 class AnalogJsonView(JsonView):
     number, title, hint = None, "Circuit JSON", "edit it: results update live"
     layout_prefix = "The circuit could not be solved: "

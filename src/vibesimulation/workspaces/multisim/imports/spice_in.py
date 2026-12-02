@@ -156,7 +156,9 @@ def _active(letter, toks, parts, notes, ids, models):
         if int(float(m.get("level", "1") or 1)) != 1 if m.get("level", "1").replace(".", "").isdigit() else False: notes.append(f"{name}: only the level-1 MOSFET model is supported; the other parameters are ignored.")
     else:
         cls = "PJFET" if kind.startswith("pjf") else "NJFET"
-        extra = {"vto": _par(m, "vto") or ("2" if cls == "PJFET" else "-2"), "beta": _par(m, "beta") or "1e-4", "lambda": _par(m, "lambda") or "0"}
+        vto = _par(m, "vto")                                                                       # ngspice's P-JFET VTO has the opposite sign to this app's
+        if vto is not None and cls == "PJFET": vto = "%g" % -parse_value(vto)
+        extra = {"vto": vto or ("2" if cls == "PJFET" else "-2"), "beta": _par(m, "beta") or "1e-4", "lambda": _par(m, "lambda") or "0"}
         for k, names in (("is", ("is",)), ("cgs", ("cgs",)), ("cgd", ("cgd",))):
             v = _par(m, *names)
             if v is not None: extra[k] = v

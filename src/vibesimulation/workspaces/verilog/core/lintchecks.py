@@ -2,7 +2,6 @@
 
 Each warning is (line, text) and is collected in `ctx.warnings`. A warning means "this is legal but probably not what you meant".
 """
-from vibesimulation.workspaces.logisim.core.bits import mask
 class LintMixin:
     def lint(self, msg, line=None):
         key = (line or self.line, msg)

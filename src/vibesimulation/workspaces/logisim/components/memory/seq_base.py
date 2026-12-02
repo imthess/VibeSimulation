@@ -1,6 +1,6 @@
 """Shared base of the sequential parts (Template Method): state, clock handling and the classic Logisim look."""
-from vibesimulation.workspaces.logisim.core.model import Attr, Component
-from vibesimulation.common.render import FILL, OUTLINE, MUTED, ON, OFF
+from vibesimulation.workspaces.logisim.core.model import Component
+from vibesimulation.common.render import FILL, OUTLINE, MUTED
 from vibesimulation.workspaces.logisim.core.sim import edge
 from vibesimulation.workspaces.logisim.components.shapes import draw_pins
 EDGE = ("rising", "falling")

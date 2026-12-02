@@ -2,8 +2,6 @@
 
 A `return` is accepted where it is the last thing the function does (at the end of the body, or at the end of every branch of a final
 if / else / case). An early `return` in the middle would need the rest of the body to be skipped, which Verilog cannot say."""
-from vibesimulation.workspaces.systemverilog.core.analysis import at_statement_start
-from vibesimulation.workspaces.systemverilog.core.editor import toks as snippet
 from vibesimulation.workspaces.systemverilog.core.feature import Feature, feature
 from vibesimulation.workspaces.systemverilog.core.lexer import Tok
 from vibesimulation.workspaces.systemverilog.core.scan import block_end, group_end, semi_end, stmt_end
@@ -69,7 +67,6 @@ class Functions(Feature):
             tails = []
             stmts = statements(toks, body_a, body_b)
             if stmts: tails = tail_ranges(toks, *stmts[-1])
-            for a, b in statements(toks, body_a, body_b) if False else []: pass
             for k in range(body_a, body_b):
                 x = toks[k]
                 if x.kind == "id" and x.text == "return":

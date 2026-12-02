@@ -68,3 +68,4 @@ for name, dev_ in (("NMOS common source", {"id": "M1", "type": "NMOS", "vto": "1
              {"id": "Rd", "type": "Resistor", "value": "2k", "nodes": ["vdd", "d"]}, {"id": "Rs", "type": "Resistor", "value": "10k", "nodes": ["g", "gg"]}, dev_, {"id": "Co", "type": "Capacitor", "value": "10p", "nodes": ["d", "0"]}]
     comps[-2]["nodes"] = ["d", "gg", "0"]; comps.append({"id": "Rb", "type": "Resistor", "value": "1meg", "nodes": ["gg", "0"]}); bad += ac_cmp(name, comps, "d")
 print("TOTAL DIFFS", bad)
+import sys; sys.exit(1 if bad else 0)

@@ -1,5 +1,4 @@
 """Full-size picture window: opens when the preview is double-clicked; zoom with + / - / mouse wheel, drag to move."""
-import base64
 import io
 import tkinter as tk
 

@@ -5,7 +5,7 @@ Rewiring done in the X-ray view lives only here: it never touches the circuit or
 chips are worked out again and the rewiring is re-applied wherever the chip and the signal still exist.
 """
 from vibesimulation.workspaces.logisim.ic import mapper, verify
-from vibesimulation.workspaces.logisim.ic.mapper import GND, TIES, VCC
+from vibesimulation.workspaces.logisim.ic.mapper import TIES
 
 NONE = "(not connected)"
 
@@ -31,6 +31,7 @@ class ICSession:
     def __init__(self, doc, reuse=False, adder="7483"):
         self.doc, self.reuse, self.adder = doc, reuse, adder
         self.edits = {}
+        self.wire_colors = {}            # {signal name: "#rrggbb"}: wires the user coloured (IC view, X-ray view, breadboard, wiring list)
         self.dropped = []
         self._plan = None; self._dirty = True; self.sim = None
         self.prev = {}; self.nets = {}; self.mismatch = []; self.checked = False
@@ -81,6 +82,24 @@ class ICSession:
     def clear_edits(self):
         self.edits.clear(); self._dirty = True; self.rebuild()
         for f in list(self.listeners): f("changed")
+
+    # ---- wire colours (a view setting: the circuit is never touched)
+    def set_wire_color(self, name, hex_colour):
+        """Colour the whole wire of signal ``name``; None gives it its live colour back."""
+        if hex_colour is None: self.wire_colors.pop(name, None)
+        else: self.wire_colors[name] = hex_colour
+        for f in list(self.listeners): f("colors")
+
+    def set_wire_colors(self, names, hex_colour):
+        """Give several wires the same colour at once (None: back to their live colours)."""
+        for name in names:
+            if hex_colour is None: self.wire_colors.pop(name, None)
+            else: self.wire_colors[name] = hex_colour
+        for f in list(self.listeners): f("colors")
+
+    def clear_wire_colors(self):
+        self.wire_colors.clear()
+        for f in list(self.listeners): f("colors")
 
     # ---- the live chip simulation
     def update(self):

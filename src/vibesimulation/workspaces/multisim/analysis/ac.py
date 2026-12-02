@@ -74,8 +74,12 @@ def power_summary(prep, pt):
     return {"P": P, "Q": Q, "S": S, "pf": (P / S if S > 1e-30 else None), "leading": Q < 0}
 
 
+MAX_POINTS = 20000                      # per AC / noise sweep: every point stores a complex value per net and part
+
+
 def freqs(f1, f2, n, log=True):
     n = max(2, int(n))
+    if n > MAX_POINTS: raise ValueError(f"At most {MAX_POINTS} frequency points (memory limit).")
     if f1 <= 0 or f2 <= f1: raise ValueError("The frequency range must satisfy 0 < from < to.")
     if log: return [f1 * (f2 / f1) ** (k / (n - 1)) for k in range(n)]
     return [f1 + (f2 - f1) * k / (n - 1) for k in range(n)]

@@ -7,6 +7,7 @@ class N:
     def __repr__(self): return f"N({self.kind}, " + ", ".join(f"{k}={v!r}" for k, v in self.__dict__.items() if k not in ("kind", "line")) + ")"
 
 
+COMPOUND = {"+=": "+", "-=": "-", "*=": "*", "/=": "/", "%=": "%", "&=": "&", "|=": "|", "^=": "^", "<<=": "<<", ">>=": ">>", "<<<=": "<<<", ">>>=": ">>>"}
 GATES = {"and", "or", "nand", "nor", "xor", "xnor", "not", "buf"}
 UNSUPPORTED_GATES = {"bufif0", "bufif1", "notif0", "notif1", "nmos", "pmos", "cmos", "tran", "pullup", "pulldown", "rnmos", "rpmos", "tranif0", "tranif1"}
 NETKINDS = {"wire", "reg", "tri", "wand", "wor", "supply0", "supply1", "integer", "time"}
@@ -87,9 +88,6 @@ class Parser:
         self.i += 1
         return m
 
-    def skip_type(self):
-        while self.t.kind == "id" and self.t.val in ("signed", "unsigned"): self.i += 1
-
     def rng(self):
         """[msb:lsb] or nothing -> (msb, lsb) expression nodes."""
         if not self.is_op("["): return None
@@ -142,6 +140,21 @@ class Parser:
                 names.append((nm, init, ln))
                 if not self.accept_op(","): break
             self.expect_op(";"); return [N("net", line, netkind=kind, signed=signed, rng=rng, names=names, arrays=arrays)]
+        if v in ("real", "realtime"):
+            self.i += 1; names = []
+            while True:
+                ln = self.t.line; nm = self.ident("a name"); init = self.expr() if self.accept_op("=") else None
+                names.append((nm, init, ln))
+                if not self.accept_op(","): break
+            self.expect_op(";")
+            hi, lo = (N("num", line, num=Num(63, None, True, False)), N("num", line, num=Num(0, None, True, False)))
+            return [N("net", line, netkind="reg", signed=True, rng=(hi, lo), names=names, arrays={}, isreal=True)]
+        if v == "event":
+            self.i += 1; names = []
+            while True:
+                ln = self.t.line; names.append((self.ident("an event name"), None, ln))
+                if not self.accept_op(","): break
+            self.expect_op(";"); return [N("net", line, netkind="reg", signed=False, rng=None, names=names, arrays={}, isevent=True)]
         if v in ("parameter", "localparam"):
             self.i += 1; self.accept_kw("integer"); sg = self.accept_kw("signed"); self.accept_kw("unsigned"); pr = self.rng(); out = []
             while True:
@@ -149,11 +162,11 @@ class Parser:
                 if not self.accept_op(","): break
             self.expect_op(";"); return out
         if v == "assign":
-            self.i += 1
-            if self.is_op("#"): self.skip_delay()
+            self.i += 1; delayed = False
+            if self.is_op("#"): self.skip_delay(); delayed = True
             out = []; hint = self.hint(line)
             while True:
-                ln = self.t.line; lhs = self.lvalue(); self.expect_op("="); rhs = self.expr(); out.append(N("assign", ln, lhs=lhs, rhs=rhs, hint=self.hint(ln) or hint))
+                ln = self.t.line; lhs = self.lvalue(); self.expect_op("="); rhs = self.expr(); out.append(N("assign", ln, lhs=lhs, rhs=rhs, hint=self.hint(ln) or hint, delayed=delayed))
                 if not self.accept_op(","): break
             self.expect_op(";"); return out
         if v == "always": return [self.always()]
@@ -359,6 +372,8 @@ class Parser:
     def stmt(self):
         t = self.t; line = t.line
         if t.kind == "op" and t.val == ";": self.i += 1; return N("block", line, stmts=[])
+        if t.kind == "op" and t.val == "->":
+            self.i += 1; nm = self.ident("an event name"); self.expect_op(";"); return N("trigger", line, name=nm)
         if t.kind == "op" and t.val == "#":
             self.i += 1
             amount = self.paren_expr() if self.is_op("(") else self.primary()
@@ -418,7 +433,17 @@ class Parser:
             if v == "forever": self.i += 1; return N("forever", line, body=self.stmt())
             if v == "wait": self.i += 1; c = self.paren_expr(); return N("wait", line, cond=c, body=self.opt_stmt())
             if v == "disable": self.i += 1; nm = self.ident(); self.expect_op(";"); return N("disable", line, name=nm)
-            if v in ("fork", "force", "release", "deassign"): self.err(f"'{v}' is not supported")
+            if v == "fork":
+                self.i += 1; label = None
+                if self.accept_op(":"): label = self.ident()
+                st = []
+                while not (self.t.kind == "id" and self.t.val in ("join", "join_any", "join_none")):
+                    if self.t.kind == "eof": self.err("'fork' has no 'join'", t)
+                    if self.t.kind == "id" and self.t.val in NETKINDS | {"parameter", "localparam"}: self.hoist += self.item(None); continue
+                    st.append(self.stmt())
+                mode = self.t.val; self.i += 1
+                return N("fork", line, stmts=st, mode=mode, label=label)
+            if v in ("force", "release", "deassign"): self.err(f"'{v}' is not supported")
             if self.peek().kind == "op" and self.peek().val in ("(", ";") and v not in ("if", "else"):      # task call
                 self.i += 1; args = []
                 if self.accept_op("("):
@@ -436,6 +461,8 @@ class Parser:
                 self.expect_op(")")
             self.expect_op(";"); return N("systask", line, name=t.val, args=args)
         lhs = self.lvalue()
+        if self.t.kind == "op" and (self.t.val in COMPOUND or self.t.val in ("++", "--")):
+            return self.compound(lhs, line, True)
         if self.is_op("=") or self.is_op("<="):
             blocking = self.t.val == "="; self.i += 1; delay = None
             if self.is_op("#"): self.i += 1; delay = self.paren_expr() if self.is_op("(") else self.primary()
@@ -451,8 +478,18 @@ class Parser:
         if self.is_op(";"): self.i += 1; return None
         return self.stmt()
 
+    def compound(self, lhs, line, semi):
+        """a += b, a++ ...  ->  a = a + b (a plain blocking assignment)."""
+        op = self.t.val; self.i += 1
+        if op in ("++", "--"): rhs = N("bin", line, op=op[0], a=lhs, b=N("num", line, num=Num(1, None, True, False)))
+        else: rhs = N("bin", line, op=COMPOUND[op], a=lhs, b=N("paren", line, x=self.expr()))
+        if semi: self.expect_op(";")
+        return N("assign", line, lhs=lhs, rhs=rhs, blocking=True, delay=None)
+
     def simple_assign(self):
-        line = self.t.line; lhs = self.lvalue(); self.expect_op("="); rhs = self.expr()
+        line = self.t.line; lhs = self.lvalue()
+        if self.t.kind == "op" and (self.t.val in COMPOUND or self.t.val in ("++", "--")): return self.compound(lhs, line, False)
+        self.expect_op("="); rhs = self.expr()
         return N("assign", line, lhs=lhs, rhs=rhs, blocking=True, delay=None)
 
     def lvalue(self):
@@ -497,6 +534,7 @@ class Parser:
         t = self.t; line = t.line
         if t.kind == "num": self.i += 1; return N("num", line, num=t.val)
         if t.kind == "str": self.i += 1; return N("str", line, val=t.val)
+        if t.kind == "real": self.i += 1; return N("real", line, val=t.val)
         if t.kind == "sys":
             self.i += 1
             if t.val in ("$signed", "$unsigned", "$clog2"):

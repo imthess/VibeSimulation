@@ -139,6 +139,7 @@ class Builder:
 
 class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin, LintMixin):
     """One module instantiated with fixed parameter values."""
+    live = False                    # True in the testbench runtime (numbers, not a circuit)
     def __init__(self, ctx, ast, overrides, cname):
         self.ctx, self.ast, self.cname = ctx, ast, cname
         self.b = Builder(); self.nets = {}; self.order = []; self.params = {}; self.line = ast.line; self.inputs = []; self.outputs = []
@@ -155,7 +156,7 @@ class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin,
         if k == "num":
             n = e.num
             if n.xmask or n.zmask: self.err("x/z is not allowed here", e.line)
-            return sext(n.bits, n.width or 32, 64, n.signed) if False else (n.bits - (1 << n.width) if n.signed and n.width and n.bits >> (n.width - 1) & 1 else n.bits)
+            return n.bits - (1 << n.width) if n.signed and n.width and n.bits >> (n.width - 1) & 1 else n.bits
         if k == "paren": return self.ci(e.x)
         if k == "id": return self.ci_name(e)
         if k == "un":
@@ -213,6 +214,7 @@ class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin,
         if k == "num":
             n = e.num; return (n.width or 32, n.signed, True)
         if k == "str": self.err("a text string cannot be used in a circuit", e.line)
+        if k == "real": self.err("a real number cannot be used in a circuit", e.line)
         if k == "paren": return self.info(e.x)
         if k == "id":
             if e.name in self.params:
@@ -531,7 +533,7 @@ class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin,
         if amt.k == "c":
             n = amt.x
             if n >= W:
-                return b.slice(x, W - 1, W - 1) if False else (b.ext(b.slice(x, W - 1, W - 1), W, True) if kind == "ar" else b.const(0, W))
+                return b.ext(b.slice(x, W - 1, W - 1), W, True) if kind == "ar" else b.const(0, W)
             if n == 0: return x
             sw = max(1, clog2(W))
             return b.comp("Shifter", {"width": W, "shift": kind}, {"In": x, "Shift": b.const(n, sw)}, ["Out"])["Out"]
@@ -542,7 +544,7 @@ class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin,
         r = b.comp("Shifter", {"width": W, "shift": kind}, {"In": x, "Shift": low}, ["Out"])["Out"]
         big = b.cmp(amt, b.const(W, amt.w), False, "LT") if W < (1 << amt.w) else None
         fill = b.ext(b.slice(x, W - 1, W - 1), W, True) if kind == "ar" else b.const(0, W)
-        return b.mux(big, r, fill) if False else b.mux(big, r, fill)         # big = amt < W  -> shifted value, else fill
+        return b.mux(big, r, fill)         # big = amt < W  -> shifted value, else fill
 
     # ---------------------------------------------------------------- statements: symbolic execution
     def mat_var(self, n, val):
@@ -759,6 +761,7 @@ class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin,
             if it.kind == "portdecl":
                 for p in it.ports: put(p.name, p.line, dir=p.dir, kind=p.netkind, signed=p.signed or None, rng=p.rng)
             elif it.kind == "net":
+                if getattr(it, "isreal", False) and not self.live: self.err("real numbers cannot be used in a circuit (only a testbench can)", it.line)
                 for nm, init, ln in it.names:
                     if nm in it.arrays: self.declare_mem(it, nm, ln); continue
                     if nm in info and info[nm].get("dir"):
@@ -812,7 +815,9 @@ class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin,
                     if it.netkind == "reg": 
                         if not (init.kind == "num" and init.num.bits == 0 and not init.num.xmask and not init.num.zmask): self.err(f"'{nm}': a start value other than 0 is not possible (Logisim parts start at 0)", ln)
                     else: self.add_driver(N("assign", ln, lhs=N("id", ln, name=nm), rhs=init, hint=None))
-            elif it.kind == "assign": self.add_driver(it)
+            elif it.kind == "assign":
+                if getattr(it, "delayed", False): self.warn("the delay of this assign is ignored: the net changes at once (a circuit has no wire delays)", it.line)
+                self.add_driver(it)
             elif it.kind == "gate": self.add_gate(it)
             elif it.kind == "inst": self.add_inst(it)
             elif it.kind == "always": self.add_always(it)
@@ -1100,7 +1105,6 @@ class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin,
                         en = (b.inv(c) if hold_side else c) if en is None else b.gate("AND", [en, b.inv(c) if hold_side else c])
                         val = val[3] if hold_side else val[2]
                     if val is None: val = None
-                    if en is not None and n.w == 1 and active is not None and False: pass
                 self.line = it.line
                 d = self.mat(val, n.w, n) if val is not None or n.pre is not None else None
                 if val is None: d = n.pre
@@ -1112,7 +1116,7 @@ class Mod(LoopMixin, SubprogramMixin, GenerateMixin, MemoryMixin, TriStateMixin,
                     ty, attrs = "Register", {"width": n.w, "trigger": trig}; ins = {"D": d, "Clk": clock}
                     if cell_en is not None: ins["En"] = cell_en
                     if active is not None: ins["Clr"] = active
-                c = R.create(ty, "", attrs); c._hint = n.name if False else None
+                c = R.create(ty, "", attrs); c._hint = None
                 c.ins = {k: b.sig(v) for k, v in ins.items()}; c.outs = {"Q": n.pre.x}; b.comps.append(c)
             self.hint_last(first, it.hint)
         self.new_driver(run, [], it.line)

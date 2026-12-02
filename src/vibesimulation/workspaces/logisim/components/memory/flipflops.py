@@ -1,6 +1,6 @@
 """D, T, J-K and S-R flip-flops (Logisim: Memory > ... Flip-Flop). Geometry, behaviour and defaults follow Logisim-evolution 3.8 (classic look)."""
 from vibesimulation.workspaces.logisim.core.model import Attr, make_port
-from vibesimulation.common.render import FILL, OUTLINE, MUTED, ON, OFF
+from vibesimulation.common.render import OUTLINE, ON, OFF
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.memory.seq_base import EDGE, LEVEL, Sequential
 class FlipFlop(Sequential):

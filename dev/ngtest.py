@@ -32,4 +32,4 @@ if __name__ == "__main__":
         worst = max(abs(v[n] - ng[n.lower()]) / (2e-3 + 5e-4 * abs(ng[n.lower()])) for n in ng if n in v)      # worst diff in units of the allowed tolerance
         print(f"{'ok  ' if worst < 1 else 'DIFF'} {name:20s} worst {worst:.2f} x tol  " + "  ".join(f"{n}: {v[n]:.4f} vs {ng[n]:.4f}" for n in sorted(ng) if n in v and n not in ("vcc","vdd")))
         bad += worst >= 1
-    print("DIFFS", bad)
+    print("DIFFS", bad); import sys; sys.exit(1 if bad else 0)

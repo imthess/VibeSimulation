@@ -3,7 +3,6 @@
 The compiler cuts the text it was given (lowered Verilog) into one piece per module; here the same cuts are made in the original
 text. Declarations outside every module (packages, file-level typedefs and parameters) are put at the top of each piece, so a module can
 be edited and compiled alone. Part lines (the Verilog line that made each part) are moved to the lines of those pieces."""
-from vibesimulation.workspaces.verilog.core.lexer import VError
 from vibesimulation.workspaces.systemverilog.core.analysis import modules
 from vibesimulation.workspaces.systemverilog.core.lexer import lex
 class Slicer:

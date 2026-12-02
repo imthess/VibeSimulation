@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from vibesimulation.workspaces.systemverilog.core.consteval import evaluate
-from vibesimulation.workspaces.systemverilog.core.scan import block_end, group_end, semi_end, stmt_end
+from vibesimulation.workspaces.systemverilog.core.scan import group_end, stmt_end
 PROC_STARTS = {"always", "always_comb", "always_ff", "always_latch", "initial", "final"}
 ASSIGN_OPS = {"=", "<=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "<<<=", ">>>=", "++", "--"}
 STMT_PREV = {"begin", ";", "else", "end", ":", ")", "*"}

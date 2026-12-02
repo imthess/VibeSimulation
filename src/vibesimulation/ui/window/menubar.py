@@ -58,9 +58,6 @@ class MenuBar(tk.Frame):
             if b.name == name: b.focus_set(); self.popup(b); return True
         return False
 
-    def open_index(self, i):
-        if 0 <= i < len(self.buttons): self.buttons[i].focus_set(); self.popup(self.buttons[i])
-
     def acc(self, title):
         for c in self.shell.commands:
             if c.title == title: return c.keys

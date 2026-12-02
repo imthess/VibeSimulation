@@ -1,0 +1,44 @@
+{
+ "title": "sim4.2_diode_clamp",
+ "components": [
+  {
+   "id": "FG1",
+   "type": "VoltageSource",
+   "value": "0",
+   "nodes": [
+    "1",
+    "0"
+   ],
+   "ac": "5",
+   "freq": "1k",
+   "wave": "triangle"
+  },
+  {
+   "id": "R1",
+   "type": "Resistor",
+   "value": "100k",
+   "nodes": [
+    "1",
+    "3"
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "Diode",
+   "model": "1N4007",
+   "nodes": [
+    "3",
+    "2"
+   ]
+  },
+  {
+   "id": "V1",
+   "type": "VoltageSource",
+   "value": "3",
+   "nodes": [
+    "2",
+    "0"
+   ]
+  }
+ ]
+}

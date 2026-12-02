@@ -99,3 +99,4 @@ for t in range(400):
     ok(abs(sum(x[2] for x in r.values())) < 1e-6 * max(1, sum(abs(x[2]) for x in r.values())), f"power balance circuit {t}")
 print("random circuits with new parts verified:", checked, "refused by the solver:", refused)
 print("failures", bad)
+import sys; sys.exit(1 if bad else 0)

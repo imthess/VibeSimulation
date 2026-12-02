@@ -25,7 +25,7 @@ def collect(sh):
 
 def signature(data):
     d = {k: v for k, v in data.items() if k != "time"}
-    return hashlib.sha1(json.dumps(d, sort_keys=True).encode("utf-8")).hexdigest()
+    return hashlib.sha1(json.dumps(d, sort_keys=True).encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 class Recovery:

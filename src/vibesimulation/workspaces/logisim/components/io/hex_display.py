@@ -1,6 +1,6 @@
 """Hex digit display (Logisim: Input/Output > Hex Digit Display)."""
 from vibesimulation.workspaces.logisim.core.model import Component, make_port
-from vibesimulation.common.render import FILL, OUTLINE, MUTED
+from vibesimulation.common.render import FILL, OUTLINE
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.shapes import draw_pins
 @register

@@ -3,7 +3,6 @@ from vibesimulation.workspaces.systemverilog.core.analysis import parameter_env
 from vibesimulation.workspaces.systemverilog.core.consteval import range_width
 from vibesimulation.workspaces.systemverilog.core.editor import toks as snippet
 from vibesimulation.workspaces.systemverilog.core.feature import Feature, feature
-from vibesimulation.workspaces.systemverilog.core.lexer import Tok
 from vibesimulation.workspaces.systemverilog.core.scan import semi_end
 from vibesimulation.workspaces.systemverilog.core.typetable import TypeInfo
 from vibesimulation.workspaces.systemverilog.core.features.structs import SIZES

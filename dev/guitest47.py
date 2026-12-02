@@ -63,10 +63,10 @@ ev("<ButtonRelease-1>", W - 4, H - 4); pump(); chk("Logisim: dragging on empty s
 v0 = cv.view or cv.fit_view; cv.select(None); ev("<Button-1>", 4, 4); ev("<B1-Motion>", 60, 60); ev("<ButtonRelease-1>", 60, 60); chk("a plain drag on empty space no longer moves the view", (cv.view or cv.fit_view) == v0)
 cv.select(None); pump(); s0, ox0, oy0 = cv.view or cv.fit_view; ev("<Button-2>", 100, 100); ev("<B2-Motion>", 160, 140); ev("<ButtonRelease-2>", 160, 140); s1, ox1, oy1 = cv.view or cv.fit_view
 chk("Logisim: middle button drag pans", abs((ox1 - ox0) - 60) < 2 and abs((oy1 - oy0) - 40) < 2)
-cv.fit(); s0 = (cv.view or cv.fit_view)[0]; c.event_generate("<Button-4>", x=200, y=200); pump(); chk("Logisim: wheel zooms", (cv.view or cv.fit_view)[0] > s0)
-ox_a = (cv.view or cv.fit_view)[1]; c.event_generate("<Button-4>", x=200, y=200, state=4); pump(); chk("Logisim: Ctrl + wheel pans sideways", (cv.view or cv.fit_view)[1] != ox_a)
+cv.fit(); s0 = (cv.view or cv.fit_view)[0]; c.event_generate("<Button-4>", x=200, y=200, state=4); pump(); chk("Logisim: Ctrl + wheel zooms", (cv.view or cv.fit_view)[0] > s0)
+oy_a = (cv.view or cv.fit_view)[2]; c.event_generate("<Button-4>", x=200, y=200); pump(); chk("Logisim: wheel scrolls up/down", (cv.view or cv.fit_view)[2] != oy_a)
 w.show("multisim"); w.adoc.load_text(json.dumps(CIR)); pump(8); sv = w.pages["multisim"].views["schematic"]; sv.fit(); pump(); c = sv.canvas
-s0, ox0, oy0 = sv.sc; c.event_generate("<Button-4>", x=150, y=150); pump(); chk("Multisim: wheel zooms the schematic", sv.sc[0] > s0)
+s0, ox0, oy0 = sv.sc; c.event_generate("<Button-4>", x=150, y=150, state=4); pump(); chk("Multisim: Ctrl + wheel zooms the schematic", sv.sc[0] > s0)
 a = sv.sc; c.event_generate("<Button-2>", x=100, y=100); pump(1); c.event_generate("<B2-Motion>", x=150, y=130); pump(1); c.event_generate("<ButtonRelease-2>", x=150, y=130); pump(); chk("Multisim: middle button drag pans", abs(sv.sc[1] - a[1] - 50) < 2 and abs(sv.sc[2] - a[2] - 30) < 2)
 a = sv.sc; c.event_generate("<Button-1>", x=5, y=5); pump(1); c.event_generate("<B1-Motion>", x=45, y=35); pump(1); c.event_generate("<ButtonRelease-1>", x=45, y=35); pump(); chk("Multisim: dragging empty space pans", abs(sv.sc[1] - a[1] - 40) < 2 and abs(sv.sc[2] - a[2] - 30) < 2)
 sv.fit(); pump(); chk("Multisim: Fit returns to the whole circuit", sv.view is None)

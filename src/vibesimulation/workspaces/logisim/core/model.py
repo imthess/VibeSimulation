@@ -316,17 +316,6 @@ class Circuit:
                     w[s] = p.width
         return w
 
-    def all_signal_names(self):
-        return list(self.signals())
-
-    def driver_of(self, signal):
-        for p in self.inputs:
-            if p.name == signal: return ("input", p.name)
-        for c in self.components:
-            for p in c.out_ports():
-                if c.outs.get(p.name) == signal: return (c.id, p.name)
-        return None
-
     # ---- checking
     def validate(self, loose=False):
         """loose=True: a half-built circuit (no inputs or outputs yet) is fine, like in Logisim while you are still drawing."""

@@ -42,6 +42,9 @@ def file_menu(sh, m):
     m.add_separator()
     if sh.analog(): m.add_command(label="Open Logisim file (.circ)…", command=lambda: (sh.show("import"), sh.pages["import"].view.open_circuit_file("logisim")))
     else: m.add_command(label="Open Logisim file (.circ)…", command=lambda: a.circ_open() and sh.show(page))
+    if not sh.analog():
+        m.add_command(label="Open this project in the Verilog workspace", command=sh.to_verilog)
+        m.add_command(label="Download Verilog (.v)", command=sh.logisim_verilog_save)
     m.add_command(label="Open Multisim / SPICE file (.cir)…", command=lambda: (sh.show("import"), sh.pages["import"].view.open_circuit_file("multisim")))
     item(sh, m, "Open image (AI import)…", sh.open_image, "Open image (AI import)…")
     m.add_separator()
@@ -50,6 +53,7 @@ def file_menu(sh, m):
     m.add_separator()
     pref = sh.ctx.menu()
     item(sh, pref, "Settings", lambda: sh.show("settings"), "Settings")
+    item(sh, pref, "Mathematics", lambda: sh.show("maths"), "Mathematics")
     item(sh, pref, "Activity (live log)", lambda: sh.show("activity"), "Activity (live log)")
     item(sh, pref, "Keyboard shortcuts", sh.show_shortcuts, "Keyboard shortcuts")
     th = sh.ctx.menu()

@@ -2,13 +2,14 @@
 import tkinter as tk
 
 from vibesimulation.ui.assistant.backdrop import Image, ImageTk, _rgb, panel_image
+from vibesimulation.ui.controls.textfit import display_lines
 from vibesimulation.ui.look.shapes import mix, rrect
 class Field(tk.Canvas):
     """The prompt box: rounded, grows from one to a few lines, shows a hint while empty."""
     PADX, PADY = 16, 10
 
     def __init__(self, ctx, master, on_send, max_lines=6):
-        super().__init__(master, bd=0, highlightthickness=0)
+        super().__init__(master, bd=0, highlightthickness=0, height=ctx.f_body.metrics("linespace") + 2 * self.PADY + 2)
         self.ctx, self.on_send, self.max, self._focus = ctx, on_send, max_lines, False
         self.txt = tk.Text(self, wrap="word", height=1, width=10, bd=0, highlightthickness=0, relief="flat", padx=0, pady=0, undo=True, font=ctx.f_body, exportselection=False)
         self.ph = tk.Label(self, anchor="w", justify="left", font=ctx.f_body, bd=0, cursor="xterm")
@@ -46,8 +47,7 @@ class Field(tk.Canvas):
 
     def _fit(self):
         try:
-            n = self.txt.count("1.0", "end-1c", "displaylines"); n = n[0] if n else 1
-            n = max(1, min(self.max, int(n))); ls = self.ctx.f_body.metrics("linespace")
+            n = max(1, min(self.max, display_lines(self.txt))); ls = self.ctx.f_body.metrics("linespace")
             self.txt.configure(height=n); h = n * ls + 2 * self.PADY + 2
             if int(self["height"]) != h: self.configure(height=h)
         except tk.TclError: pass
@@ -70,7 +70,7 @@ class Bubble(tk.Canvas):
     PADX, PADY, MAXL = 14, 9, 9
 
     def __init__(self, ctx, master):
-        super().__init__(master, bd=0, highlightthickness=0)
+        super().__init__(master, bd=0, highlightthickness=0, height=ctx.f_small.metrics("linespace") + 2 * self.PADY + 2)
         self.ctx, self.kind, self.msg = ctx, "info", ""
         self.txt = tk.Text(self, wrap="word", height=1, width=10, bd=0, highlightthickness=0, relief="flat", padx=0, pady=0, font=ctx.f_small, cursor="arrow", exportselection=False)
         self.win = self.create_window(self.PADX, self.PADY, window=self.txt, anchor="nw")
@@ -83,7 +83,7 @@ class Bubble(tk.Canvas):
 
     def _fit(self):
         try:
-            n = self.txt.count("1.0", "end-1c", "displaylines"); n = max(1, min(self.MAXL, int(n[0] if n else 1)))
+            n = max(1, min(self.MAXL, display_lines(self.txt)))
             self.txt.configure(height=n); h = n * self.ctx.f_small.metrics("linespace") + 2 * self.PADY + 2
             if int(self["height"]) != h: self.configure(height=h)
         except tk.TclError: pass

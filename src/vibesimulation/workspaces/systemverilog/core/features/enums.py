@@ -2,14 +2,12 @@
 
 Each member becomes a sized `localparam`; a variable of the enum type is declared with the enum's base type. A base type of `int` (or none)
 gets the smallest width that holds the largest value, so a state register stays small (an `int` enum is 32 bits in real SystemVerilog)."""
-import math
 
 from vibesimulation.workspaces.systemverilog.core.analysis import parameter_env
 from vibesimulation.workspaces.systemverilog.core.consteval import evaluate, range_width
 from vibesimulation.workspaces.systemverilog.core.editor import toks as snippet
 from vibesimulation.workspaces.systemverilog.core.feature import Feature, feature
-from vibesimulation.workspaces.systemverilog.core.lexer import Tok
-from vibesimulation.workspaces.systemverilog.core.scan import block_end, group_end, semi_end
+from vibesimulation.workspaces.systemverilog.core.scan import group_end, semi_end
 from vibesimulation.workspaces.systemverilog.core.typetable import TypeInfo
 BASES = {"logic", "bit", "reg", "int", "integer", "byte", "shortint", "longint", "signed", "unsigned"}
 
@@ -59,7 +57,6 @@ class Enums(Feature):
             width = range_width(rng, env) if rng else None
             if rng and width is None: ctx.fail(t.line, "the enum's vector size must be a constant")
             if width is None:
-                if any(b in ("int", "integer", "longint") for b in base) and False: width = 32
                 width = max(1, max(v for _, v in members).bit_length()) if members else 1
             if any(v >= (1 << width) or v < 0 for _, v in members): ctx.fail(t.line, f"an enum value does not fit in {width} bits")
             sign = "signed " if "signed" in base else ""

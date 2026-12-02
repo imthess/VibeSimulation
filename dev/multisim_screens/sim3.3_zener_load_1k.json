@@ -1,0 +1,50 @@
+{
+ "title": "sim3.3_zener_load_1k",
+ "components": [
+  {
+   "id": "V1",
+   "type": "VoltageSource",
+   "value": "10",
+   "nodes": [
+    "1",
+    "0"
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "Resistor",
+   "value": "470",
+   "nodes": [
+    "1",
+    "2"
+   ]
+  },
+  {
+   "id": "D1",
+   "type": "Zener",
+   "vz": "5.07",
+   "nodes": [
+    "0",
+    "2"
+   ]
+  },
+  {
+   "id": "R2",
+   "type": "Resistor",
+   "value": "220",
+   "nodes": [
+    "2",
+    "3"
+   ]
+  },
+  {
+   "id": "R3",
+   "type": "Resistor",
+   "value": "1k",
+   "nodes": [
+    "3",
+    "0"
+   ]
+  }
+ ]
+}

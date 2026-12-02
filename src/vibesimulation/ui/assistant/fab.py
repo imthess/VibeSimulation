@@ -1,4 +1,5 @@
 """The round glass button at the bottom right (a star; a cross while the bar is open)."""
+from vibesimulation.ui.focus import focus_widget
 import tkinter as tk
 from tkinter import font as tkfont
 
@@ -55,5 +56,5 @@ class Fab(tk.Canvas):
             if self.ui.busy and self.ctx.motion:
                 m = 5 + 4; self.create_arc(m, m, n - m, n - m, start=self.spin, extent=100, style="arc", outline=self.star_colour(), width=3)
             elif self.ui.busy: self.create_text(n / 2, n - 12, text="\u2026", fill=self.star_colour(), font=self.ctx.f_small)
-            if self.focus_get() is self and self.ctx.kbd: self.create_oval(3, 3, n - 3, n - 3, outline=P["accent"], width=2)
+            if focus_widget(self) is self and self.ctx.kbd: self.create_oval(3, 3, n - 3, n - 3, outline=P["accent"], width=2)
         except tk.TclError: pass

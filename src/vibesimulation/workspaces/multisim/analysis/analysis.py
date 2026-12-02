@@ -13,8 +13,13 @@ def probe_names(nl):
     return [f"V({n})" for n in nl.nets()] + [f"I({p.id})" for p in nl.parts]
 
 
+MAX_POINTS = 20000                      # each point is a full circuit solve and stores every net and part
+
+
 def points(a, b, n):
-    n = max(2, int(n)); return [a + (b - a) * k / (n - 1) for k in range(n)]
+    n = max(2, int(n))
+    if n > MAX_POINTS: raise ValueError(f"At most {MAX_POINTS} sweep points (memory limit).")
+    return [a + (b - a) * k / (n - 1) for k in range(n)]
 
 
 def sweep(nl, part_id, start, stop, n):

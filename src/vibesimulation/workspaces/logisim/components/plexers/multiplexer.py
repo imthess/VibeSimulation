@@ -1,5 +1,4 @@
 """Multiplexer (Logisim: Plexers > Multiplexer): copies one of several inputs to the output."""
-from vibesimulation.workspaces.logisim.core.bits import mask
 from vibesimulation.workspaces.logisim.core.model import Attr, Component, make_port
 from vibesimulation.common.render import FILL, OUTLINE, MUTED
 from vibesimulation.workspaces.logisim.components.registry import register

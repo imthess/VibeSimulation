@@ -1,14 +1,10 @@
 """Multisim box 1: the schematic. Drag parts to move them, right-click to edit, PDF / .cir download icons."""
 import sys
 import tkinter as tk
-from tkinter import ttk
 
 import vibesimulation.workspaces.multisim.components.basic as AC
 from vibesimulation.workspaces.multisim.layout.schematic_layout import SchematicBuilder, pin_xy
 from vibesimulation.workspaces.multisim.layout.painter import paint_schematic
-from vibesimulation.workspaces.multisim.core.solver import is_ground
-from vibesimulation.workspaces.multisim.core.units import fmt_si
-from vibesimulation.common.render import BAD, LABEL, MUTED, OUTLINE
 from vibesimulation.ui.controls.canvas_renderer import TkRenderer
 from vibesimulation.ui.views.base import View
 from vibesimulation.ui.controls.widgets import Btn, QuietLabel
@@ -25,9 +21,11 @@ class SchematicView(View):
         b = self.body; b.rowconfigure(1, weight=1)
         self.group_btns = {}                                                      # the component database is in the side bar and the Place menu
         self.bar = tk.Frame(b, bd=0); self.bar.grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        for txt, fn, tip in (("Fit", self.fit, "Show the whole circuit (Home, or double-click empty space)"), ("+", lambda: self.zoom_by(1.25), "Zoom in (mouse wheel)"), ("−", lambda: self.zoom_by(0.8), "Zoom out (mouse wheel)")):
+        for txt, fn, tip in (("Fit", self.fit, "Show the whole circuit (Home, or double-click empty space)"), ("+", lambda: self.zoom_by(1.25), "Zoom in (Ctrl + mouse wheel)"), ("−", lambda: self.zoom_by(0.8), "Zoom out (Ctrl + mouse wheel)")):
             Btn(ctx, self.bar, txt, fn, "ghost", padx=9, pady=4).tip(tip).pack(side="right", padx=(0, 2))
         self.canvas = tk.Canvas(b, highlightthickness=0, bd=0); self.canvas.grid(row=1, column=0, sticky="nsew")
+        from vibesimulation.ui.controls.scrollbars import PanBars
+        self.bars = PanBars(self.canvas, lambda: self.sc, self._set_view, lambda: self.L.extent())
         self.status = QuietLabel(b, text="", font=ctx.f_small, anchor="w", padx=10, pady=3); self.status.over = self.canvas
         self.canvas.bind("<Configure>", lambda e: self.draw()); self._drag = None; self.L = None; self.sc = (1, 0, 0)
         self.canvas.bind("<Button-1>", self.press); self.canvas.bind("<B1-Motion>", self.motion); self.canvas.bind("<ButtonRelease-1>", self.release)
@@ -55,6 +53,8 @@ class SchematicView(View):
     # ---- drawing: wired ladder schematic (analog/layout.py)
     def draw(self, ctx_unused=None):
         self._draw()
+        try: self.bars.sync()
+        except Exception: pass                                                       # noqa: BLE001 - the scrollbars never stop a redraw
         for f in list(getattr(self, "draw_hooks", ())): f()
 
     def _draw(self):
@@ -126,11 +126,13 @@ class SchematicView(View):
 
     def zoom_by(self, f): self.zoom_at(f, self.canvas.winfo_width() / 2, self.canvas.winfo_height() / 2)
 
+    def _set_view(self, s, ox, oy): self.view = (s, ox, oy); self.draw()
+
     def wheel(self, e, f):
         st = getattr(e, "state", 0); s, ox, oy = self.view or getattr(self, "fit_view", (1, 0, 0))
-        if st & 1: self.view = (s, ox, oy + (60 if f > 1 else -60)); self.draw()               # Shift + wheel: up / down
-        elif st & 4: self.view = (s, ox + (60 if f > 1 else -60), oy); self.draw()             # Ctrl + wheel: left / right
-        else: self.zoom_at(f, e.x, e.y)
+        if st & 1: self.view = (s, ox + (80 if f > 1 else -80), oy); self.draw()               # Shift + wheel: left / right
+        elif st & 4: self.zoom_at(f, e.x, e.y)                                                 # Ctrl + wheel: zoom
+        else: self.view = (s, ox, oy + (80 if f > 1 else -80)); self.draw()                    # wheel: up / down
 
     def pan_start(self, e):
         s, ox, oy = self.view or getattr(self, "fit_view", (1, 0, 0)); self._pan = (e.x - ox, e.y - oy); self.canvas.configure(cursor="fleur"); self.canvas.focus_set()
@@ -416,12 +418,6 @@ class SchematicView(View):
         try: self.doc.edit(fn)
         except Exception as ex: self.ctx.say("Could not do that", str(ex))
 
-    def group_menu(self, group, btn):
-        from vibesimulation.workspaces.multisim.schematic.parts_bin import fill_group_menu
-        if self.doc.netlist is None: self.main.actions_for("multisim").new()
-        m = self.ctx.menu(); fill_group_menu(m, self.ctx, group, self.place)
-        m.tk_popup(btn.winfo_rootx(), btn.winfo_rooty() + btn.winfo_height())
-
     def place(self, cls): self.add(cls)
 
     def place_at(self, cls, x, y):
@@ -429,17 +425,6 @@ class SchematicView(View):
         s, ox, oy = self.sc; self.add(cls, at=((x - ox) / s, (y - oy) / s))
 
     def tidy(self): self.edit(lambda nl: ([setattr(p, "pos", None) for p in nl.parts], nl.wires.clear()))
-
-    def add_menu(self):
-        if self.doc.netlist is None: self.main.actions_for("multisim").new()
-        m = self.ctx.menu()
-        groups = [("Passive", (AC.Resistor, AC.Potentiometer, AC.Capacitor, AC.Inductor, AC.Transformer)), ("Sources", (AC.VoltageSource, AC.CurrentSource)),
-                  ("Diodes", (AC.Diode, AC.Zener, AC.LED)), ("Transistors", (AC.NPN, AC.PNP, AC.NMOS, AC.PMOS, AC.NJFET, AC.PJFET, AC.IGBT)), ("Amplifier", (AC.OpAmp,)),
-                  ("Controlled sources", (AC.VCVS, AC.VCCS, AC.CCVS, AC.CCCS)), ("Switch, meters", (AC.Switch, AC.Ammeter, AC.Voltmeter))]
-        for gi, (gname, classes) in enumerate(groups):
-            if gi: m.add_separator()
-            for cls in classes: m.add_command(label=cls.type_name, command=lambda c=cls: self.add(c))
-        m.tk_popup(self.canvas.winfo_rootx() + 10, self.canvas.winfo_rooty() + 4)
 
     def add(self, cls, at=None):
         def go(nl):

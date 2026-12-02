@@ -5,7 +5,6 @@
   * `<=` used inside a combinational `@*` block
 """
 from vibesimulation.workspaces.verilog.core.astutil import walk
-from vibesimulation.workspaces.verilog.core.lexer import VError
 def _reads(body):
     """Names read by statements (everything except the base name of what is assigned)."""
     out = set()

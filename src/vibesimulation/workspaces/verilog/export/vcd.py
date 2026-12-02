@@ -10,6 +10,9 @@ def _ident(k):
 
 
 def _val(v, w):
+    if isinstance(v, tuple):                                      # (a, b): some bits are x or z
+        from vibesimulation.workspaces.verilog.core.tb.val4 import bin_text
+        t = bin_text(v[0], v[1], w); return t if w == 1 else "b" + t + " "
     if v is None: return "x" if w == 1 else "bx "
     if w == 1: return str(v & 1)
     return "b" + format(v & ((1 << w) - 1), "b") + " "
@@ -39,8 +42,16 @@ def to_vcd(res, timescale="1ns", module="top", date=True):
     return "\n".join(out) + "\n"
 
 
+def _num(bits):
+    """int when every bit is 0 / 1, otherwise the pair (a, b) that the simulator keeps."""
+    if all(c in "01" for c in bits): return int(bits, 2)
+    a = b = 0
+    for c in bits: a = a << 1 | (c in "1xX"); b = b << 1 | (c in "xXzZ")
+    return (a, b)
+
+
 def parse_vcd(text):
-    """Read back what to_vcd wrote (used by the tests): -> ({name: width}, {name: [(time, int | None)]})."""
+    """Read back what to_vcd wrote (used by the tests): -> ({name: width}, {name: [(time, int | (a, b))]})."""
     widths, waves, ids, t = {}, {}, {}, 0
     lines = text.split("\n"); i = 0
     while i < len(lines):
@@ -49,6 +60,6 @@ def parse_vcd(text):
         if p[0] == "$var": ids[p[3]] = p[4]; widths[p[4]] = int(p[2]); waves[p[4]] = []
         elif p[0].startswith("#"): t = int(p[0][1:])
         elif p[0] in ("$dumpvars", "$end") or p[0].startswith("$"): continue
-        elif p[0][0] == "b": waves[ids[p[1]]].append((t, None if "x" in p[0] else int(p[0][1:], 2)))
-        elif p[0][0] in "01xz": waves[ids[p[0][1:]]].append((t, None if p[0][0] in "xz" else int(p[0][0])))
+        elif p[0][0] == "b": waves[ids[p[1]]].append((t, _num(p[0][1:])))
+        elif p[0][0] in "01xz": waves[ids[p[0][1:]]].append((t, _num(p[0][0])))
     return widths, waves

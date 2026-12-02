@@ -76,8 +76,28 @@ def _comp_sub(x, y, name, **attrs):
     return f'    <comp loc="({x},{y})" name={quoteattr(name)}>\n{a}    </comp>\n'
 
 
+OUT = {"left": (-1, 0), "right": (1, 0), "top": (0, -1), "bottom": (0, 1)}
+FACE = {"left": "east", "right": "west", "top": "south", "bottom": "north"}        # a tunnel points back at the pin it is attached to
+
+
+def tunnel_wires(layout, circuit):
+    """Wiring for a circuit too big for clean routing: every pin gets a 10-unit stub ending in a Tunnel named after its signal.
+    Logisim joins tunnels with the same name, so the connections are exact (no wire can touch another by accident)."""
+    out = ""
+    def stub(x, y, side, net):
+        dx, dy = OUT[side]; ex, ey = x + 10 * dx, y + 10 * dy
+        return f'    <wire from="({x},{y})" to="({ex},{ey})"/>\n' + _comp(0, ex, ey, "Tunnel", facing=FACE[side], label=str(net))
+    for pin, x, y in layout.inputs: out += stub(x, y, "right", pin.name)
+    for pin, x, y in layout.outputs: out += stub(x, y, "left", pin.name)
+    for pl in layout.parts:
+        c = pl.comp
+        for p in c.active_ports():
+            net = (c.ins if p.direction == "in" else c.outs).get(p.name)
+            if net: px, py = pl.pin(p); out += stub(px, py, p.side, net)
+    return out
+
+
 def circuit_xml(name, layout, circuit):
-    _no_rough(layout)
     body = _open(name)
     outs = {o.name for o in circuit.outputs}
     for pin, x, y in layout.inputs:
@@ -97,17 +117,14 @@ def circuit_xml(name, layout, circuit):
         a = {"appearance": "NewPins", "facing": "west", "label": pin.name, "output": "true"}
         if pin.width != 1: a["width"] = pin.width
         body += _comp(0, x, y, "Pin", **a)
-    for x1, y1, x2, y2, _ in layout.wires:
-        body += f'    <wire from="({x1},{y1})" to="({x2},{y2})"/>\n'
+    if getattr(layout, "rough", False): body += tunnel_wires(layout, circuit)          # big circuit: tunnels instead of routed wires
+    else:
+        for x1, y1, x2, y2, _ in layout.wires:
+            body += f'    <wire from="({x1},{y1})" to="({x2},{y2})"/>\n'
     return body + "  </circuit>\n"
 
 
-def _no_rough(layout):
-    if getattr(layout, "rough", False): raise ValueError("This circuit is too large for the automatic wire layout, so it cannot be written as a .circ file with clean wires.")
-
-
 def layout_to_xml(layout, circuit, name="main"):
-    _no_rough(layout)
     return HEAD.replace("@MAIN@", escape(name)) + circuit_xml(name, layout, circuit) + "</project>\n"
 
 

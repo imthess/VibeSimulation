@@ -4,7 +4,6 @@ import tkinter as tk
 from vibesimulation.workspaces.logisim.components.gates.gate_base import Gate
 from vibesimulation.workspaces.logisim.components.registry import ComponentRegistry as R
 import vibesimulation.workspaces.logisim.core.commands as C
-from vibesimulation.workspaces.logisim.export.logisim import to_circ
 from vibesimulation.workspaces.logisim.layout.painter import CircuitPainter, extent, pin_box_width
 from vibesimulation.presets import merge
 from vibesimulation.ui.controls.canvas_renderer import TkRenderer
@@ -43,9 +42,11 @@ class CircuitView(DragMixin, View):
             Btn(ctx, self.simbar, txt, fn, "ghost", padx=8, pady=0, font=ctx.f_icon).tip(tip).pack(side="right")
         self.b_auto.pack(side="right"); self.b_hz.pack(side="right")
         self.view = None; self._pan = None; self._drag = None; self.wsel = set()          # None = fit the whole circuit; else (scale, x offset, y offset)
-        for txt, fn, tip in (("Fit", self.fit, "Show the whole circuit (double-click empty space)"), ("+", lambda: self.zoom_by(1.25), "Zoom in (mouse wheel)"), ("−", lambda: self.zoom_by(0.8), "Zoom out (mouse wheel)")):
+        for txt, fn, tip in (("Fit", self.fit, "Show the whole circuit (double-click empty space)"), ("+", lambda: self.zoom_by(1.25), "Zoom in (Ctrl + mouse wheel)"), ("−", lambda: self.zoom_by(0.8), "Zoom out (Ctrl + mouse wheel)")):
             Btn(ctx, bar, txt, fn, "ghost", padx=9, pady=4).tip(tip).pack(side="right", padx=(0, 2))
         self.canvas = tk.Canvas(b, highlightthickness=0, bd=0); self.canvas.grid(row=1, column=0, sticky="nsew")
+        from vibesimulation.ui.controls.scrollbars import PanBars
+        self.bars = PanBars(self.canvas, lambda: (self.scale, *self.org), self._set_view, lambda: extent(self.doc.layout))
         self.status = QuietLabel(b, text="", font=ctx.f_small, anchor="w", padx=10, pady=3); self.status.over = self.canvas
         self.canvas.bind("<Configure>", lambda e: self.draw()); self.canvas.bind("<Button-1>", self.on_click)
         import sys
@@ -124,13 +125,6 @@ class CircuitView(DragMixin, View):
             err = self.doc.add_circuit(n)
             if err: self.ctx.say("New circuit", err)
 
-    def tab_menu(self, e, name):
-        m = self.ctx.menu()
-        m.add_command(label="Edit this circuit", command=lambda: self.doc.switch(name))
-        m.add_command(label="Rename…", command=lambda: self.rename_circuit(name))
-        m.add_command(label="Delete circuit", command=lambda: self.delete_circuit(name))
-        m.tk_popup(e.x_root, e.y_root)
-
     def rename_circuit(self, name):
         n = self.ctx.ask_string("Rename circuit", f"New name for '{name}':", name)
         if n:
@@ -173,10 +167,12 @@ class CircuitView(DragMixin, View):
         self.doc.reset_sim()
 
     def draw(self):
-        self._draw()
+        self._paint_canvas()
         for f in list(getattr(self, "draw_hooks", ())): f()
+        try: self.bars.sync()
+        except Exception: pass                                                       # noqa: BLE001 - the scrollbars never stop a redraw
 
-    def _draw(self):
+    def _paint_canvas(self):
         c, d, P = self.canvas, self.doc, self.ctx.P
         c.delete("all")
         W, H = c.winfo_width(), c.winfo_height()
@@ -205,8 +201,8 @@ class CircuitView(DragMixin, View):
             else: s, ox, oy = self.view
         self.scale, self.org = s, (ox, oy)
         extra = (f"  ·  tick {d.tick_n}" + ("  ·  OSCILLATING: a feedback loop never settles" if d.oscillating else "")) if d.has_seq() else ""
-        self.status.configure(text=(f"Zoom {round(s * 100)}%  ·  mouse wheel zooms, drag empty space to move, double-click to fit" if self.view else
-                              f"Whole circuit shown ({round(s * 100)}%)  ·  mouse wheel zooms in, drag to move") + extra)
+        self.status.configure(text=(f"Zoom {round(s * 100)}%  ·  wheel scrolls, Ctrl+wheel zooms, drag empty space to move, double-click to fit" if self.view else
+                              f"Whole circuit shown ({round(s * 100)}%)  ·  wheel scrolls, Ctrl+wheel zooms, drag to move") + extra)
         if getattr(d.layout, "rough", False): self.status.configure(text="Large circuit: wires are drawn as simple guide lines (they may overlap); the logic and results are exact.  ·  " + self.status.cget("text"))
         step = 20 * s
         if step >= 8 and self.ctx.cfg.get("grid", True):
@@ -242,6 +238,8 @@ class CircuitView(DragMixin, View):
     # ---------------------------------------------------------------- zoom and pan
     def fit(self): self.view = None; self.draw()
 
+    def _set_view(self, s, ox, oy): self.view = (s, ox, oy); self.draw()
+
     def zoom_at(self, f, px, py):
         s, ox, oy = self.view or getattr(self, "fit_view", (1, 0, 0)); ns = max(0.12, min(6.0, s * f)); f = ns / s
         self.view = (ns, px - (px - ox) * f, py - (py - oy) * f); self.draw()
@@ -250,9 +248,9 @@ class CircuitView(DragMixin, View):
 
     def wheel(self, e, f):
         st = getattr(e, "state", 0); s, ox, oy = self.view or getattr(self, "fit_view", (1, 0, 0))
-        if st & 1: self.view = (s, ox, oy + (60 if f > 1 else -60)); self.draw()               # Shift + wheel: up / down
-        elif st & 4: self.view = (s, ox + (60 if f > 1 else -60), oy); self.draw()             # Ctrl + wheel: left / right
-        else: self.zoom_at(f, e.x, e.y)
+        if st & 1: self.view = (s, ox + (80 if f > 1 else -80), oy); self.draw()               # Shift + wheel: left / right
+        elif st & 4: self.zoom_at(f, e.x, e.y)                                                 # Ctrl + wheel: zoom
+        else: self.view = (s, ox, oy + (80 if f > 1 else -80)); self.draw()                    # wheel: up / down
 
     def pan_start(self, e):
         s, ox, oy = self.view or getattr(self, "fit_view", (1, 0, 0)); self._pan = (e.x - ox, e.y - oy); self.canvas.focus_set()

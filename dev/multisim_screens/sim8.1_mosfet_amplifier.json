@@ -1,0 +1,99 @@
+{
+ "title": "sim8.1_mosfet_amplifier",
+ "components": [
+  {
+   "id": "V1",
+   "type": "VoltageSource",
+   "value": "5",
+   "nodes": [
+    "6",
+    "0"
+   ]
+  },
+  {
+   "id": "XFG1",
+   "type": "VoltageSource",
+   "value": "0",
+   "nodes": [
+    "1",
+    "0"
+   ],
+   "ac": "1",
+   "freq": "1k"
+  },
+  {
+   "id": "R1",
+   "type": "Resistor",
+   "value": "220k",
+   "nodes": [
+    "6",
+    "2"
+   ]
+  },
+  {
+   "id": "R2",
+   "type": "Resistor",
+   "value": "200k",
+   "nodes": [
+    "2",
+    "0"
+   ]
+  },
+  {
+   "id": "R3",
+   "type": "Resistor",
+   "value": "3.3k",
+   "nodes": [
+    "6",
+    "4"
+   ]
+  },
+  {
+   "id": "R4",
+   "type": "Resistor",
+   "value": "1k",
+   "nodes": [
+    "5",
+    "0"
+   ]
+  },
+  {
+   "id": "C1",
+   "type": "Capacitor",
+   "value": "10n",
+   "nodes": [
+    "1",
+    "2"
+   ]
+  },
+  {
+   "id": "C2",
+   "type": "Capacitor",
+   "value": "10n",
+   "nodes": [
+    "4",
+    "7"
+   ]
+  },
+  {
+   "id": "Rscope",
+   "type": "Resistor",
+   "value": "10meg",
+   "nodes": [
+    "7",
+    "0"
+   ]
+  },
+  {
+   "id": "Q1",
+   "type": "NMOS",
+   "vto": "2",
+   "kp": "2.45",
+   "nodes": [
+    "4",
+    "2",
+    "5"
+   ]
+  }
+ ]
+}

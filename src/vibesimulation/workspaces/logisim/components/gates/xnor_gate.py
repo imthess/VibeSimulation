@@ -1,7 +1,6 @@
 """XNOR gate."""
 from functools import reduce
 
-from vibesimulation.workspaces.logisim.core.bits import mask
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.gates.gate_base import Gate
 @register

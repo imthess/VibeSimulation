@@ -10,6 +10,7 @@ holes above (a-d) and below (g-j) a pin share its column strip, so a wire plugs 
 from dataclasses import dataclass, field
 
 from vibesimulation.common.render import MUTED, OUTLINE
+from vibesimulation.workspaces.logisim.ic.colors import BY_HEX
 from vibesimulation.workspaces.logisim.ic.mapper import GND, TIES, VCC
 
 P = 10                                    # hole pitch
@@ -63,7 +64,7 @@ class Board:
 def _side(pin, n): return "bottom" if pin <= n // 2 else "top"
 
 
-def layout(plan):
+def layout(plan, colors=None):
     chips = plan.chips
     chip_at, col, row = {}, 1, 0
     for ch in chips:
@@ -140,6 +141,7 @@ def layout(plan):
     for net, ends in sorted(nets.items(), key=lambda kv: str(kv[0])):
         if net in TIES or len(ends) < 2: continue
         color, cname = WIRES[ci % len(WIRES)]; ci += 1
+        if colors and plan.name(net) in colors: color = colors[plan.name(net)]; cname = BY_HEX.get(color, color)
         pts = []
         for kind, ref, pin in ends:
             if kind == "chip":
@@ -277,7 +279,7 @@ def draw_chip_card(r, plan, ch, x, y):
     """One chip as the datasheet draws it: pins numbered round the package, with the signal on every pin."""
     cat = ch.chip; n = cat.pins; half = n // 2
     w, h = card_size(ch)
-    r.rect(x, y, x + w, y + h, "#f8fafc" if False else "#ffffff", "#cbd5e1", 1)
+    r.rect(x, y, x + w, y + h, "#ffffff", "#cbd5e1", 1)
     r.text(x + 8, y + 12, f"{ch.ref}  {ch.part}", 11, INK, True, "w")
     r.text(x + w - 8, y + 12, f"{ch.used()}/{len(ch.slots)} used" if len(ch.slots) > 1 else cat.family, 8, SOFT, False, "e")
     bx0, bx1 = x + w / 2 - 42, x + w / 2 + 42; by0 = y + 30; by1 = by0 + half * ROW_H

@@ -3,7 +3,6 @@ from vibesimulation.workspaces.logisim.core.model import Attr, Component, make_p
 from vibesimulation.common.render import FILL, OUTLINE, MUTED
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.shapes import draw_pins
-from vibesimulation.workspaces.logisim.components.plexers.multiplexer import trapezoid
 @register
 class Decoder(Component):
     type_name = "DECODER"

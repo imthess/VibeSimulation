@@ -6,7 +6,9 @@ Pin positions of gates come from measurements of Logisim-evolution 3.8 (all size
 Every circuit of the project is read (sub-circuits become parts of the circuits that use them); parts that cannot be simulated yet are reported, not imported.
 """
 import re
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405 - only the ParseError class is used; parsing goes through safexml
+
+from vibesimulation.common import safexml
 
 from vibesimulation.workspaces.logisim.components.registry import ComponentRegistry as R
 import vibesimulation.workspaces.logisim.core.project as PRJ
@@ -110,7 +112,7 @@ class _Net:
 def _read(path_or_text):
     text = path_or_text
     try:
-        root = ET.fromstring(text)
+        root = safexml.fromstring(text)
     except ET.ParseError as e:
         raise ValueError(f"This is not a readable Logisim file ({e}).")
     if root.tag != "project": raise ValueError("This XML file is not a Logisim project (.circ).")

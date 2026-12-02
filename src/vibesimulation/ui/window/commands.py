@@ -1,8 +1,7 @@
 """Every action of the app in one list: used for keyboard shortcuts, the Ctrl+K command palette, menus and the shortcut sheet."""
 import tkinter as tk
 
-from vibesimulation.ui.look.shapes import rrect
-from vibesimulation.ui.look.theme import ACCENTS, DENSITY, RADII, SCALES
+from vibesimulation.ui.look.theme import ACCENTS, DENSITY, RADII
 from vibesimulation.ui.controls.widgets import Btn
 class Command:
     def __init__(self, group, title, fn, keys="", seqs=(), hint=""):
@@ -14,9 +13,11 @@ def build_commands(sh):
     C = Command; L = []
     def add(*a, **k): L.append(C(*a, **k))
     for key, name, k, seq in (("home", "Home", "Ctrl+1", "<Control-Key-1>"), ("logisim", "Logisim workspace", "Ctrl+2", "<Control-Key-2>"),
-                              ("import", "Import & AI", "Ctrl+3", "<Control-Key-3>"), ("multisim", "Multisim workspace", "Ctrl+4", "<Control-Key-4>"), ("vlsi", "VLSI workspace", "Ctrl+5", "<Control-Key-5>"), ("systemverilog", "SystemVerilog workspace", "Ctrl+6", "<Control-Key-6>"),
+                              ("import", "Import & AI", "Ctrl+3", "<Control-Key-3>"), ("multisim", "Multisim workspace", "Ctrl+4", "<Control-Key-4>"), ("vlsi", "VLSI workspace", "Ctrl+5", "<Control-Key-5>"), ("systemverilog", "SystemVerilog workspace", "Ctrl+6", "<Control-Key-6>"), ("maths", "Mathematics", "Ctrl+7", "<Control-Key-7>"),
                               ("settings", "Settings", "Ctrl+,", "<Control-Key-comma>")):
         add("Go to", name, lambda key=key: sh.show(key), k, [seq], "navigate")
+    for side, name, k, seq in (("python", "Mathematics: Python editor", "Ctrl+8", "<Control-Key-8>"), ("lab", "Mathematics: Lab (MATLAB-style)", "Ctrl+9", "<Control-Key-9>")):
+        add("Go to", name, lambda side=side: (sh.show("maths"), sh.pages["maths"].select(side)), k, [seq], "navigate matlab python script")
     add("Go to", "Activity (live log of what happens in the background)", lambda: sh.show("activity"), "Ctrl+Shift+A", ["<Control-Shift-Key-A>", "<Control-Shift-Key-a>"], "log debug diagnose slow tokens report download")
     pg = sh.workspace_key
     add("File", "New blank circuit", lambda: (sh.cur_actions.new(), sh.show(pg())), "Ctrl+N", ["<Control-Key-n>"])
@@ -25,6 +26,9 @@ def build_commands(sh):
     add("File", "Save circuit JSON…", lambda: sh.cur_actions.json_save(), "Ctrl+S", ["<Control-Key-s>"])
     add("Download", "Download circuit (.circ for Logisim / .cir for Multisim)", lambda: (sh.aactions.cir() if sh.analog() else sh.cur_actions.circ()), "Ctrl+E", ["<Control-Key-e>"], "export")
     add("VLSI", "Open Verilog file (.v)…", lambda: sh.vactions.verilog_open() and sh.show("vlsi"), "", [], "hdl module")
+    add("VLSI", "Open this project in the Logisim workspace", lambda: sh.to_logisim(), "", [], "interchange circuit logisim")
+    add("Logisim", "Open this project in the Verilog workspace", lambda: sh.to_verilog(), "", [], "interchange hdl verilog")
+    add("Logisim", "Download Verilog (.v) from this circuit", lambda: sh.logisim_verilog_save(), "", [], "interchange hdl verilog export")
     add("VLSI", "Download Verilog (.v)", lambda: sh.vactions.verilog_save(), "", [], "hdl module export")
     add("SystemVerilog", "Open SystemVerilog file (.sv)…", lambda: sh.sactions.verilog_open() and sh.show("systemverilog"), "", [], "hdl module sv")
     add("SystemVerilog", "Download SystemVerilog (.sv)", lambda: sh.sactions.verilog_save(), "", [], "hdl module export sv")
@@ -113,7 +117,6 @@ class Palette(tk.Frame):
 def shortcuts_sheet(sh):
     """Modal list of all keyboard shortcuts."""
     ctx = sh.ctx; P = ctx.P
-    from vibesimulation.ui.window.dialogs import Dialog
     d = tk.Toplevel(ctx.root); d.title("Keyboard shortcuts"); d.configure(bg=P["card"]); d.transient(ctx.root); d.resizable(False, False)
     tk.Label(d, text="Keyboard shortcuts", bg=P["card"], fg=P["text"], font=ctx.f_title).pack(anchor="w", padx=24, pady=(18, 8))
     grid = tk.Frame(d, bg=P["card"]); grid.pack(padx=24)

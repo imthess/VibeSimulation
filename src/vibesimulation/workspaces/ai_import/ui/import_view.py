@@ -13,7 +13,7 @@ from tkinter import ttk
 
 from vibesimulation.workspaces.ai_import.core import PROVIDERS, ask_model, chat_model, explain_error, extract_json, ollama_models, ollama_pull
 import vibesimulation.workspaces.ai_import.core.secrets as secrets
-from vibesimulation.workspaces.ai_import.core.prompt import LABELS, PAGES, TARGETS, code_system, default_task, image_prompt, is_code, repair_prompt
+from vibesimulation.workspaces.ai_import.core.prompt import LABELS, TARGETS, code_system, default_task, image_prompt, is_code, repair_prompt
 from vibesimulation.common import activity
 from vibesimulation.workspaces.ai_import.core import compact, providers, scan, tuning, usage
 from vibesimulation.workspaces.ai_import.core.autodetect import call_with_fallback, discover
@@ -23,7 +23,7 @@ from vibesimulation.workspaces.logisim.core.serializer import dumps, parse
 from vibesimulation.workspaces.ai_import.imports import classify, load_file
 from vibesimulation.ui.assistant.targets import extract_code
 from vibesimulation.ui.assistant.bar import Field
-from vibesimulation.ui.controls.widgets import Btn, Notice, Segmented
+from vibesimulation.ui.controls.widgets import Notice, Segmented
 from vibesimulation.workspaces.ai_import.ui.skin import Pill, SoftCard, tokens
 from vibesimulation.workspaces.ai_import.ui.viewer import PictureViewer
 from vibesimulation.ui.views.base import View

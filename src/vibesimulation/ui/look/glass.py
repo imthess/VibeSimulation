@@ -4,6 +4,7 @@ Tk cannot make a widget see-through, so the glass is painted: every container ca
 backdrop behind it, with a blurred, tinted, softly lit panel drawn on top (rim light, faint shadow). Widgets inside use the panel's mean colour.
 Needs Pillow; without it everything falls back to flat colours."""
 import tkinter as tk
+import weakref
 
 try:
     from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageTk
@@ -19,6 +20,7 @@ class Glass:
         self.ctx, self.root = ctx, ctx.root
         self.ok = Image is not None
         self.back = None; self.key = None; self.gen = 0; self.under = {}; self._job = {}; self._cache = {}
+        self.cards = weakref.WeakSet()                          # the glass panels (Card) whose picture can be released while their page is hidden
 
     # ---- the backdrop
     def enabled(self): return self.ok and self.ctx.cfg.get("glass", True)
@@ -141,6 +143,22 @@ class Glass:
             if im is None: return
             ph = ImageTk.PhotoImage(im, master=self.root); lab.configure(image=ph); lab.image = ph; self.under[frame][4] = key
         except tk.TclError: pass
+
+    def release(self, keep):
+        """Free the glass pictures of panels that are not on screen (pages you left a while ago). A window-sized picture costs 4 MB or more and every page has
+        several; they are painted again, from the cached backdrop, when their page is shown. ``keep`` = widget paths (pages) whose pictures stay."""
+        def kept(w):
+            p = str(w)
+            return any(p == k or p.startswith(k + ".") for k in keep)
+        for f, u in list(self.under.items()):
+            try:
+                if u[4] is not None and not kept(f) and not f.winfo_ismapped(): u[0].configure(image=""); u[0].image = None; u[4] = None
+            except tk.TclError: self.under.pop(f, None)
+        for c in list(self.cards):
+            try:
+                if getattr(c, "_gimg", None) is not None and not kept(c) and not c.winfo_ismapped():
+                    c.delete("shape"); c._gimg = None; c._gkey = None
+            except tk.TclError: pass
 
     def repaint(self):
         """Theme changed: redo every picture."""

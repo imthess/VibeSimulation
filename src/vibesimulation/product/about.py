@@ -1,7 +1,6 @@
 """Help > About: version, the system it runs on and the update check."""
 import platform
 import queue
-import sys
 import tkinter as tk
 import webbrowser
 

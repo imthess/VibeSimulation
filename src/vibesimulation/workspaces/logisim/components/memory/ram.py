@@ -7,7 +7,7 @@ Not supported: the bidirectional data bus, line enables, byte enables, several d
 """
 from vibesimulation.workspaces.logisim.core.bits import mask
 from vibesimulation.workspaces.logisim.core.model import Attr, make_port
-from vibesimulation.common.render import FILL, OUTLINE, MUTED
+from vibesimulation.common.render import FILL, OUTLINE
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.shapes import draw_pins
 from vibesimulation.workspaces.logisim.components.memory.seq_base import LEVEL, Sequential

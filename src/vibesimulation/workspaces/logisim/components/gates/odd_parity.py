@@ -1,5 +1,4 @@
 """Odd Parity gate."""
-from vibesimulation.workspaces.logisim.core.model import Attr
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.gates.gate_base import Gate
 @register

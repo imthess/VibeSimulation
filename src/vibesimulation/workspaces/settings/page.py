@@ -5,7 +5,7 @@ from tkinter import colorchooser, ttk
 
 from vibesimulation import APP_NAME, __version__
 from vibesimulation.ui.controls.widgets import Btn, Card, ScrollFrame, Segmented, Switch
-CATS = ("Commonly Used", "Appearance", "General", "Keyboard", "Logisim", "Multisim", "AI & Import", "About")
+CATS = ("Commonly Used", "Appearance", "General", "Keyboard", "Logisim", "Multisim", "Mathematics", "Python", "Python Libraries", "AI & Import", "Activity", "About")
 COMMON = ("Theme", "Accent colour", "Text size", "Density", "Show dotted grid behind the circuit", "Show intermediate signals in the truth table", "Significant digits in results", "Show status bar", "Pane layout")
 
 
@@ -92,12 +92,15 @@ class SettingsPage(tk.Frame):
         if cat == "About": return self.about()
         for d in defs:
             if d["cat"] == cat: self.row(d)
+        if cat == "Python Libraries":
+            from vibesimulation.workspaces.pybridge.libpanel import LibraryPanel
+            LibraryPanel(self.ctx, self.rows, self)
         if cat == "General": self.text("Settings are saved in your home folder (.vibesimulation.json).", muted=True, pady=(14, 0))
+        if cat == "Activity": self.text("Activity shows what the program does in the background (the Log) and, when recording is on, what you do (Interactions). Recording is off until you switch it on here.", muted=True, pady=(14, 0))
         if cat == "AI & Import": self.text("The model, provider and key are chosen on the Import & AI page, where you insert the picture. Here you set how the picture is prepared and how tokens are saved.", muted=True)
 
     def row(self, d, show_cat=False):
         r = self.frame(self.rows); r.pack(fill="x", pady=0)
-        tk.Frame(r, height=1, bd=0, bg=self.ctx.P["border"]).pack(fill="x") if False else None
         inner = self.frame(r); inner.pack(fill="x", padx=4, pady=self.ctx.dp(10))
         left = self.frame(inner); left.pack(side="left", fill="x", expand=True)
         head = self.frame(left); head.pack(fill="x")
@@ -130,12 +133,45 @@ class SettingsPage(tk.Frame):
             self.setters[key] = lambda: v.set(str(self.ctx.cfg.get(key, default))); return cb
         return make
 
+    def entry(self, key, default, after=None, width=24):
+        """A one-line text setting; saved when you press Enter or leave the box."""
+        def make(parent):
+            v = tk.StringVar(value=str(self.ctx.cfg.get(key, default)))
+            e = ttk.Entry(parent, textvariable=v, width=width, style="Modern.TEntry")
+            def commit(ev=None):
+                if v.get() != str(self.ctx.cfg.get(key, default)): self.set(key, v.get().strip(), after)
+            e.bind("<Return>", commit); e.bind("<FocusOut>", commit)
+            self.setters[key] = lambda: v.set(str(self.ctx.cfg.get(key, default))); return e
+        return make
+
+    def folder(self, key):
+        """A folder setting: shows the chosen path on a button; pressing it opens the folder chooser."""
+        def make(parent):
+            from tkinter import filedialog
+            def text(): return self.ctx.cfg.get(key) or "Choose folder…"
+            b = Btn(self.ctx, parent, text(), lambda: pick(), "secondary", pady=5)
+            def pick():
+                d = filedialog.askdirectory(parent=self.ctx.root, title="Choose a folder", initialdir=self.ctx.cfg.get(key) or None)
+                if d: self.set(key, d); b.text = text(); b.paint()
+            self.setters[key] = lambda: (setattr(b, "text", text()), b.paint()); return b
+        return make
+
+    def maths_apply(self): self.shell.pages["maths"].apply_prefs()
+    def python_apply(self): self.shell.pages["maths"].apply_prefs()
+
+    def save_report_now(self):
+        from vibesimulation.workspaces.activity.export import autosave
+        try: paths = autosave.save_now(self.ctx.cfg)
+        except (autosave.AutosaveError, OSError) as e: self.ctx.say("Activity report", str(e)); return
+        self.ctx.toast("Report saved: " + paths[0].name)
+
     def button(self, text, fn, kind="secondary"):
         return lambda parent: Btn(self.ctx, parent, text, fn, kind, pady=5)
 
     def set(self, key, val, after=None):
         if after is not None and after == "look": self.shell.set_pref(key, val); return
         self.ctx.cfg[key] = val; self.ctx.save_cfg()
+        if key.startswith("rec_"): self.shell.recording_changed()
         if after: after()
         if key == "show_status": self.shell.status.refresh()
 

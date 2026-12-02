@@ -3,7 +3,7 @@
 Concurrent assertions (assert property, sequences) are not supported."""
 from vibesimulation.workspaces.systemverilog.core.editor import toks as snippet
 from vibesimulation.workspaces.systemverilog.core.feature import Feature, feature
-from vibesimulation.workspaces.systemverilog.core.scan import group_end, semi_end, stmt_end
+from vibesimulation.workspaces.systemverilog.core.scan import group_end, stmt_end
 @feature
 class Assertions(Feature):
     name = "assertions"

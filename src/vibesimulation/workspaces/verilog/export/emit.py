@@ -8,7 +8,6 @@ import random
 import re
 
 from vibesimulation.workspaces.logisim.core.bits import mask
-from vibesimulation.workspaces.logisim.components.registry import ComponentRegistry as R
 KEYWORDS = set("""always and assign begin buf case casex casez default else end endcase endmodule for if initial inout input integer
 module nand negedge nor not or output parameter posedge reg signed supply0 supply1 tri unsigned wand wire wor xnor xor function
 task generate genvar localparam specify primitive table wait while repeat forever force release disable fork join""".split())
@@ -212,7 +211,6 @@ def circuit_to_verilog(name, circ, check=True):
 def _same(name, circ, text):
     from vibesimulation.workspaces.verilog.core.elab import elaborate
     from vibesimulation.workspaces.verilog.core.lexer import VError
-    import vibesimulation.workspaces.logisim.core.sim as sim
     try:
         ext = {}
         circs, top, _ = elaborate(text, name, _external(circ))

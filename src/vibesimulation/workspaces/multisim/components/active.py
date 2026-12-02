@@ -5,7 +5,7 @@ Every nonlinear transistor is described the same way: a few 'control voltages' (
 and their derivatives. The DC solver (Newton), the AC analysis (small-signal) and the transient analysis all use that one description."""
 import math
 
-from vibesimulation.common.render import ACCENT, FILL, LABEL, MUTED, OUTLINE
+from vibesimulation.common.render import ACCENT, FILL, LABEL, OUTLINE
 from vibesimulation.workspaces.multisim.components.basic import AnalogPart, VT
 from vibesimulation.workspaces.multisim.core.solver import terminal_stamp
 from vibesimulation.workspaces.multisim.core.units import fmt_si, parse_value
@@ -86,7 +86,7 @@ class Multi(AnalogPart):
 
     CAPS, CAPKEYS = (), ()
 
-    def dc_links(self): return self.LINKS
+    def dc_links(self): return [(self.nodes[a], self.nodes[b]) for a, b in self.LINKS]       # LINKS holds terminal positions, e.g. (0, 2) = drain and source
     LINKS = ()
 
 
@@ -174,9 +174,11 @@ class FET(Multi):
     pol = 1
     idp = "M"
 
+    STEPS = (3.0, 6.0)                 # largest change of vgs and vds per Newton iteration (volts)
+
     def lim(self, s, vc):
         out = []
-        for k, (tag, step) in enumerate((("vgs", 3.0), ("vds", 6.0))):
+        for k, (tag, step) in enumerate(zip(("vgs", "vds"), self.STEPS)):
             key = (id(self), tag); old = s.old.get(key)
             if old is not None and abs(vc[k] - old) > step:
                 s.limited = True; vc[k] = old + step * (1 if vc[k] > old else -1)
@@ -208,15 +210,9 @@ class FET(Multi):
 
     def par(self): return (self.pol * self.pv("vto"), self.pv(self.BETA), self.pv("lambda"))
 
-    def region_of(self, v):
-        p = self.pol; _, _, _, reg = self.sym(p * (v[1] - v[2]), p * (v[0] - v[2]), self.par()); return reg
-
     def info(self, volts, bcur=None):
         I, Jc, v = self.currents_at(volts); p = self.pol; _, gm, gds, reg = self.sym(p * (v[1] - v[2]), p * (v[0] - v[2]), self.par())
         return [("region", reg), ("Vgs", fmt_si(v[1] - v[2], "V", 4)), ("Vds", fmt_si(v[0] - v[2], "V", 4)), ("Id", fmt_si(I[0], "A", 4)), ("gm", fmt_si(abs(gm), "S", 4)), ("gds", fmt_si(abs(gds), "S", 4))]
-
-    def draw_body(self, r, cx, cy, tags, depletion=False):
-        pass
 
 
 class MOS(FET):
@@ -278,6 +274,7 @@ class IGBT(MOS):
                "lambda = output conductance. It blocks reverse voltage. No turn-off tail or latch-up.")
     terminals = ("collector", "gate", "emitter"); short = ("c", "g", "e")
     idp = "IGBT"
+    STEPS = (3.0, 0.5)                 # a small vds step: the forward-drop knee makes the current jump from zero to amps within a volt, so big steps make Newton cycle
 
     def check(self):
         errs = MOS.check(self)
@@ -296,7 +293,7 @@ class IGBT(MOS):
 
     def spice_lines(self, node):
         n = [node(x) for x in self.nodes]
-        return [f"* {self.id}: IGBT as an N-channel MOSFET plus a diode drop (compact model)",
+        return [f"* {self.id}: IGBT as an N-channel MOSFET (its forward drop vf={self.pv('vf'):g} V is not exported; add a series diode in SPICE if it matters)",
                 f"M{self.id} {n[0]} {n[1]} {n[2]} {n[2]} MI_{self.id}", f".model MI_{self.id} NMOS(LEVEL=1 VTO={self.pv('vto'):g} KP={self.pv('kp'):g} LAMBDA={self.pv('lambda'):g})"]
 
     def draw(self, r, cx, cy, tags):
@@ -337,7 +334,7 @@ class JFET(FET):
     def spice_lines(self, node):
         nm = f"{'JN' if self.pol > 0 else 'JP'}_{self.id}"; n = [node(x) for x in self.nodes]
         return [f"{self.spice_name()} {n[0]} {n[1]} {n[2]} {nm}",
-                f".model {nm} {'NJF' if self.pol > 0 else 'PJF'}(VTO={self.pv('vto'):g} BETA={self.pv('beta'):g} LAMBDA={self.pv('lambda'):g} IS={self.pv('is'):g}" +
+                f".model {nm} {'NJF' if self.pol > 0 else 'PJF'}(VTO={self.pv('vto') * self.pol:g} BETA={self.pv('beta'):g} LAMBDA={self.pv('lambda'):g} IS={self.pv('is'):g}" +
                 (f" CGS={self.pv('cgs'):g}" if self.pv("cgs") else "") + (f" CGD={self.pv('cgd'):g}" if self.pv("cgd") else "") + ")"]
 
     def draw(self, r, cx, cy, tags):
@@ -442,7 +439,7 @@ class OpAmp(AnalogPart):
 
     def spice_lines(self, node):
         n = [node(x) for x in self.nodes]
-        return [f"E{self.id} {n[2]} 0 {n[0]} {n[1]} {self.pv('gain'):g}   * op-amp: gain only (rails vpos={self.pv('vpos'):g} vneg={self.pv('vneg'):g}, gbw={self.pv('gbw'):g} are not exported)"]
+        return [f"E{self.id} {n[2]} 0 {n[0]} {n[1]} {self.pv('gain'):g}   ; op-amp: gain only (rails vpos={self.pv('vpos'):g} vneg={self.pv('vneg'):g}, gbw={self.pv('gbw'):g} are not exported)"]
 
     def draw(self, r, cx, cy, tags):
         # in+ top-left (cx-40, cy-20), in- bottom-left (cx-40, cy+20), output right (cx+50, cy)

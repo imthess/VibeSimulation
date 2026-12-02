@@ -9,7 +9,7 @@
 
 ![VibeSimulation home screen](docs/images/home.png)
 
-VibeSimulation is written in Python and Tkinter and runs entirely on your computer; no cloud account is required. Version **1.4.0**.
+VibeSimulation is written in Python and Tkinter and runs entirely on your computer; no cloud account is required. Version **1.6.5**.
 
 ## Features
 
@@ -45,16 +45,15 @@ Press **IC** in the Logisim circuit box to see the same circuit three ways.
 - **X-ray view** shows the gates inside each chip, with unused gates in white, so every signal can be followed. Rewiring here never alters your circuit.
 - **Summary** lists the Logisim parts of the circuit and the chips that replace them. Chips are always built one-to-one with the gates, so outputs always match.
 
-## What's new in 1.4.0
+## What's new in 1.6.5
 
-- **Circuit tabs.** Projects and Logisim `.circ` files with several circuits open as tabs. **Download .circ** and **Save JSON** let you choose which circuits to include.
-- **IC window** with Gate, IC and X-ray views (see above); TTL chips in imported `.circ` files are read as gates.
-- **Crisp on every display.** Windows DPI awareness removes the blurry rendering; the window, side bar and tiles scale with the display. `VIBE_UI_SCALE=1.5` forces a scale.
-- **Reliable text files.** Settings, saved keys and Trash information are always UTF-8.
-- **AI providers.** OpenRouter connection test fixed; thinking models that exhaust their answer budget are retried once with a larger limit.
-- **Layout.** The clock controls of a circuit now sit on their own row, so narrow panes no longer clip the title.
+- **Mathematics tab in six areas** with auto-detection: type a problem and the tab picks the topic and fills in the code.
+- **Python library manager** (Settings > Python Libraries) and full settings for Mathematics and Python.
+- **Safer and lighter:** memory limits for Lab arrays and Python code, an XML entity-bomb guard, no engine token on the command line.
+- **Multisim re-checked against ngspice and NI Multisim screenshots:** a CMOS wiring bug, P-JFET export, IGBT convergence and input-robustness fixes, plus size limits for AC, noise, sweep and transient runs.
+- **Optional automatic activity reports** (off by default).
 
-The full list is in the [changelog](CHANGELOG.md).
+The full list for every version is in [CHANGELOG.md](CHANGELOG.md); the notes for this release are in [docs/release-notes/RELEASE_NOTES_1.6.5.md](docs/release-notes/RELEASE_NOTES_1.6.5.md).
 
 ## Install and run
 

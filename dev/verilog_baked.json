@@ -1,0 +1,869 @@
+{
+"add width wrap": [
+"\nmodule tb;\nreg [3:0] a,b,y; reg [4:0] s;\ninitial begin\na=4'd9; b=4'd9; y=a+b; $display(\"%d %b\", y, y); s={1'b0,a}+{1'b0,b}; $display(\"%d\", s);\n$finish;\nend\nendmodule\n",
+[
+" 2 0010",
+"18"
+]
+],
+"sub negative unsigned": [
+"\nmodule tb;\nreg [7:0] a,b,y;\ninitial begin\na=3; b=5; y=a-b; $display(\"%d %h\", y, y);\n$finish;\nend\nendmodule\n",
+[
+"254 fe"
+]
+],
+"signed compare": [
+"\nmodule tb;\nreg signed [7:0] a,b;\ninitial begin\na=-3; b=2; $display(\"%d %d %d\", a<b, $signed(a)<$signed(b), a>b);\n$finish;\nend\nendmodule\n",
+[
+"1 1 0"
+]
+],
+"mixed signed unsigned": [
+"\nmodule tb;\nreg signed [7:0] a; reg [7:0] b;\ninitial begin\na=-1; b=1; $display(\"%d\", a<b);\n$finish;\nend\nendmodule\n",
+[
+"0"
+]
+],
+"shifts": [
+"\nmodule tb;\nreg [7:0] a;\ninitial begin\na=8'b1000_0001; $display(\"%b %b %b %b\", a<<2, a>>2, a>>>2, $signed(a)>>>2);\n$finish;\nend\nendmodule\n",
+[
+"00000100 00100000 00100000 11100000"
+]
+],
+"shift signed": [
+"\nmodule tb;\nreg signed [7:0] a;\ninitial begin\na=-8; $display(\"%d %d %d\", a>>>1, a>>1, a<<<1);\n$finish;\nend\nendmodule\n",
+[
+"  -4  124  -16"
+]
+],
+"reductions": [
+"\nmodule tb;\nreg [7:0] a;\ninitial begin\na=8'b1011_0110; $display(\"%b %b %b %b %b %b\", &a, |a, ^a, ~&a, ~|a, ~^a);\n$finish;\nend\nendmodule\n",
+[
+"0 1 1 1 0 0"
+]
+],
+"concat replicate": [
+"\nmodule tb;\nreg [3:0] a; reg [1:0] b;\ninitial begin\na=4'hA; b=2'b01; $display(\"%b %h\", {a,b,{2{b}}}, {2{a}});\n$finish;\nend\nendmodule\n",
+[
+"1010010101 aa"
+]
+],
+"ternary x": [
+"\nmodule tb;\nreg c; reg [3:0] a,b,y;\ninitial begin\nc=1'bx; a=4'b1100; b=4'b1010; y=c?a:b; $display(\"%b\", y);\n$finish;\nend\nendmodule\n",
+[
+"1xx0"
+]
+],
+"x propagation": [
+"\nmodule tb;\nreg [3:0] a,b;\ninitial begin\na=4'b10x1; b=4'b0011; $display(\"%b %b %b %b\", a+b, a&b, a|b, a^b);\n$finish;\nend\nendmodule\n",
+[
+"xxxx 00x1 1011 10x0"
+]
+],
+"case equality": [
+"\nmodule tb;\nreg [3:0] a;\ninitial begin\na=4'b1x0z; $display(\"%b %b %b %b\", a===4'b1x0z, a==4'b1x0z, a!==4'b1x0z, a!=4'b1x0z);\n$finish;\nend\nendmodule\n",
+[
+"1 x 0 x"
+]
+],
+"logical ops": [
+"\nmodule tb;\ninteger a,b;\ninitial begin\na=4; b=0; $display(\"%b %b %b %b\", a&&b, a||b, !a, !b);\n$finish;\nend\nendmodule\n",
+[
+"0 1 0 1"
+]
+],
+"division modulo": [
+"\nmodule tb;\ninteger a,b; reg [7:0] c,d;\ninitial begin\na=-7; b=2; $display(\"%d %d %d %d\", a/b, a%b, 7/-2, 7%-2); c=17; d=5; $display(\"%d %d\", c/d, c%d);\n$finish;\nend\nendmodule\n",
+[
+"         -3          -1          -3           1",
+"  3   2"
+]
+],
+"power": [
+"\nmodule tb;\n\ninitial begin\n$display(\"%d %d %d\", 2**10, 3**4, (-2)**3);\n$finish;\nend\nendmodule\n",
+[
+"       1024          81          -8"
+]
+],
+"division by zero": [
+"\nmodule tb;\nreg [3:0] a,b,y;\ninitial begin\na=4'd5; b=0; y=a/b; $display(\"%b\", y);\n$finish;\nend\nendmodule\n",
+[
+"xxxx"
+]
+],
+"integer overflow 32": [
+"\nmodule tb;\nreg [31:0] a; integer i;\ninitial begin\na=32'hFFFF_FFFF; a=a+1; $display(\"%d\", a); i=2147483647; i=i+1; $display(\"%d\", i);\n$finish;\nend\nendmodule\n",
+[
+"         0",
+"-2147483648"
+]
+],
+"part select": [
+"\nmodule tb;\nreg [15:0] a;\ninitial begin\na=16'hABCD; $display(\"%h %h %b\", a[15:8], a[7:4], a[0]); a[3:0]=4'h1; $display(\"%h\", a); $display(\"%h %h\", a[4+:4], a[11-:4]);\n$finish;\nend\nendmodule\n",
+[
+"ab c 1",
+"abc1",
+"c b"
+]
+],
+"bit select out of range": [
+"\nmodule tb;\nreg [3:0] a;\ninitial begin\na=4'b1010; $display(\"%b %b\", a[5], a[3]);\n$finish;\nend\nendmodule\n",
+[
+"x 1"
+]
+],
+"format specifiers": [
+"\nmodule tb;\nreg [7:0] a;\ninitial begin\na=8'd200; $display(\"%d|%5d|%-5d|%05d|%0d|%h|%H|%o|%b|%0b|%x\", a,a,a,a,a,a,a,a,a,a,a); $display(\"%s %c %%\", \"hi\", 65);\n$finish;\nend\nendmodule\n",
+[
+"200|  200|200  |00200|200|c8|c8|310|11001000|11001000|c8",
+"hi A %"
+]
+],
+"format x z": [
+"\nmodule tb;\nreg [7:0] a; reg [3:0] b;\ninitial begin\na=8'bx0z1_1x0z; $display(\"%b %h %d\", a, a, a); b=4'bzzzz; $display(\"%h %d\", b, b);\n$finish;\nend\nendmodule\n",
+[
+"x0z11x0z XX   X",
+"z  z"
+]
+],
+"time and delays": [
+"\nmodule tb;\n\ninitial begin\n#5 $display(\"%0t %0d\", $time, $time); #10 $display(\"%0d\", $time);\n$finish;\nend\nendmodule\n",
+[
+"5 5",
+"15"
+]
+],
+"nonblocking order": [
+"\nmodule tb;\nreg [3:0] a,b;\ninitial begin\na=1; b=2; a<=b; b<=a; #1 $display(\"%d %d\", a, b);\n$finish;\nend\nendmodule\n",
+[
+" 2  1"
+]
+],
+"blocking vs nb": [
+"\nmodule tb;\nreg [3:0] a;\ninitial begin\na=1; a<=2; $display(\"%d\", a); a=3; #1 $display(\"%d\", a);\n$finish;\nend\nendmodule\n",
+[
+" 1",
+" 2"
+]
+],
+"always star adder": [
+"\nmodule tb;\nreg [3:0] a,b; reg [4:0] s; always @* s=a+b;\ninitial begin\na=3; b=4; #1 $display(\"%d\", s); a=9; #1 $display(\"%d\", s);\n$finish;\nend\nendmodule\n",
+[
+" 7",
+"13"
+]
+],
+"clock counter": [
+"\nmodule tb;\nreg clk=0; reg [3:0] q=0; always #5 clk=~clk; always @(posedge clk) q<=q+1;\ninitial begin\n#100 $display(\"%d\", q);\n$finish;\nend\nendmodule\n",
+[
+"10"
+]
+],
+"case statement": [
+"\nmodule tb;\ninteger i; reg [2:0] a; reg [7:0] y;\ninitial begin\nfor (i=0;i<6;i=i+1) begin a=i; case(a) 0: y=\"A\"; 1,2: y=\"B\"; 4: y=\"C\"; default: y=\"D\"; endcase $display(\"%d %s\", i, y); end\n$finish;\nend\nendmodule\n",
+[
+"          0 A",
+"          1 B",
+"          2 B",
+"          3 D",
+"          4 C",
+"          5 D"
+]
+],
+"casez casex": [
+"\nmodule tb;\nreg [3:0] a;\ninitial begin\na=4'b1010; casez(a) 4'b1???: $display(\"z-hit\"); default: $display(\"z-miss\"); endcase a=4'b10x0; casex(a) 4'b10?0: $display(\"x-hit\"); default: $display(\"x-miss\"); endcase\n$finish;\nend\nendmodule\n",
+[
+"z-hit",
+"x-hit"
+]
+],
+"function": [
+"\nmodule tb;\ninteger r; function integer f(input integer n); begin if (n<=1) f=1; else f=n*f(n-1); end endfunction\ninitial begin\nr=f(5); $display(\"%d %d\", r, f(3));\n$finish;\nend\nendmodule\n",
+[
+"        120           6"
+]
+],
+"task": [
+"\nmodule tb;\ninteger r; task add(input integer a, b, output integer s); begin s=a+b; end endtask\ninitial begin\nadd(3,4,r); $display(\"%d\", r); add(10,20,r); $display(\"%d\", r);\n$finish;\nend\nendmodule\n",
+[
+"          7",
+"         30"
+]
+],
+"generate for": [
+"\nmodule tb;\nwire [3:0] y; genvar g; generate for (g=0; g<4; g=g+1) begin: bits assign y[g] = (g%2==0); end endgenerate\ninitial begin\n#1 $display(\"%b\", y);\n$finish;\nend\nendmodule\n",
+[
+"0101"
+]
+],
+"memory": [
+"\nmodule tb;\ninteger i; reg [7:0] m [0:3];\ninitial begin\nfor (i=0;i<4;i=i+1) m[i]=i*3; $display(\"%d %d %d\", m[0], m[2], m[3]); m[1]=8'hFF; $display(\"%h\", m[1]);\n$finish;\nend\nendmodule\n",
+[
+"  0   6   9",
+"ff"
+]
+],
+"memory x": [
+"\nmodule tb;\nreg [3:0] m [0:3];\ninitial begin\n$display(\"%b\", m[1]); m[1]=1; $display(\"%b\", m[1]);\n$finish;\nend\nendmodule\n",
+[
+"xxxx",
+"0001"
+]
+],
+"tri-state": [
+"\nmodule tb;\nreg en; reg [3:0] d; wire [3:0] bus; assign bus = en ? d : 4'bz;\ninitial begin\nen=0; #1 $display(\"%b\", bus); en=1; d=4'b1010; #1 $display(\"%b\", bus); en=0; #1 $display(\"%b\", bus);\n$finish;\nend\nendmodule\n",
+[
+"zzzz",
+"1010",
+"zzzz"
+]
+],
+"multi driver": [
+"\nmodule tb;\nreg a,b; wire w; assign w=a; assign w=b;\ninitial begin\na=1; b=0; #1 $display(\"%b\", w); a=1'bz; #1 $display(\"%b\", w); b=1'bz; #1 $display(\"%b\", w);\n$finish;\nend\nendmodule\n",
+[
+"x",
+"0",
+"z"
+]
+],
+"module instance": [
+"module add(input [3:0] x,y, output [4:0] z); assign z=x+y; endmodule\nmodule tb;\nreg [3:0] a,b; wire [4:0] s; add u(a,b,s);\ninitial begin\na=5; b=6; #1 $display(\"%d\", s);\n$finish;\nend\nendmodule\n",
+[
+"11"
+]
+],
+"parameter override": [
+"module k #(parameter V=9)(output [7:0] o); assign o=V*2; endmodule\nmodule tb;\nwire [7:0] w1, w2; k #(.V(5)) u1(w1); k u2(w2);\ninitial begin\n#1 $display(\"%d %d\", w1, w2);\n$finish;\nend\nendmodule\n",
+[
+" 10  18"
+]
+],
+"localparam clog2": [
+"\nmodule tb;\n\ninitial begin\n$display(\"%d %d %d\", $clog2(1), $clog2(5), $clog2(1024));\n$finish;\nend\nendmodule\n",
+[
+"          0           3          10"
+]
+],
+"while repeat forever": [
+"\nmodule tb;\ninteger i;\ninitial begin\ni=0; while (i<3) begin $display(\"w%d\", i); i=i+1; end repeat (2) $display(\"r\"); fork #1 $display(\"f1\"); #2 $display(\"f2\"); join $display(\"done\");\n$finish;\nend\nendmodule\n",
+[
+"w          0",
+"w          1",
+"w          2",
+"r",
+"r",
+"f1",
+"f2",
+"done"
+]
+],
+"wait event": [
+"\nmodule tb;\nreg e=0;\ninitial begin\nfork begin #5 e=1; end begin wait (e); $display(\"woke %0t\", $time); end join\n$finish;\nend\nendmodule\n",
+[
+"woke 5"
+]
+],
+"named event": [
+"\nmodule tb;\nevent ev;\ninitial begin\nfork begin #3 -> ev; end begin @(ev); $display(\"ev %0t\", $time); end join\n$finish;\nend\nendmodule\n",
+[
+"ev 3"
+]
+],
+"string compare": [
+"\nmodule tb;\nreg [23:0] s;\ninitial begin\ns=\"abc\"; $display(\"%s %d\", s, s==\"abc\");\n$finish;\nend\nendmodule\n",
+[
+"abc 1"
+]
+],
+"signed arithmetic widths": [
+"\nmodule tb;\nreg signed [3:0] a,b; reg signed [7:0] y; reg signed [3:0] z;\ninitial begin\na=-4; b=3; y=a*b; $display(\"%d\", y); y=a/b; $display(\"%d\", y); z=a+b; $display(\"%d\", z);\n$finish;\nend\nendmodule\n",
+[
+" -12",
+"  -1",
+"-1"
+]
+],
+"signed extension": [
+"\nmodule tb;\nreg signed [3:0] a; reg signed [7:0] w; reg [7:0] u;\ninitial begin\na=-2; w=a; $display(\"%d %b\", w, w); u=a; $display(\"%d %b\", u, u);\n$finish;\nend\nendmodule\n",
+[
+"  -2 11111110",
+"254 11111110"
+]
+],
+"unsigned extension assign": [
+"\nmodule tb;\nreg [3:0] a; reg [7:0] w;\ninitial begin\na=4'b1010; w=a; $display(\"%b\", w);\n$finish;\nend\nendmodule\n",
+[
+"00001010"
+]
+],
+"cond expression width": [
+"\nmodule tb;\nreg [3:0] a,b; reg [7:0] y, y2;\ninitial begin\na=4'b1111; b=4'b0001; y=(a+b)>>1; $display(\"%d\", y); y2=(a+b+5'd0)>>1; $display(\"%d\", y2);\n$finish;\nend\nendmodule\n",
+[
+"  8",
+"  8"
+]
+],
+"increment style": [
+"\nmodule tb;\ninteger i;\ninitial begin\ni=5; i=i+1; i+=2; $display(\"%d\", i);\n$finish;\nend\nendmodule\n",
+[
+"          8"
+]
+],
+"real numbers": [
+"\nmodule tb;\nreal r; integer i;\ninitial begin\nr=3.5; r=r*2; $display(\"%f %d\", r, $rtoi(r)); i=$rtoi(7.9); $display(\"%d\", i);\n$finish;\nend\nendmodule\n",
+[
+"7.000000           7",
+"          7"
+]
+],
+"fork join_any": [
+"\nmodule tb;\n\ninitial begin\nfork begin #3 $display(\"a%0t\", $time); end begin #1 $display(\"b%0t\", $time); end join_any $display(\"after %0t\", $time); #5 $display(\"end\");\n$finish;\nend\nendmodule\n",
+[
+"b1",
+"after 1",
+"a3",
+"end"
+]
+],
+"fork join_none": [
+"\nmodule tb;\n\ninitial begin\nfork begin #2 $display(\"kid %0t\", $time); end join_none $display(\"parent %0t\", $time); #4 $display(\"end %0t\", $time);\n$finish;\nend\nendmodule\n",
+[
+"parent 0",
+"kid 2",
+"end 4"
+]
+],
+"fork nested": [
+"\nmodule tb;\n\ninitial begin\nfork begin #1 $display(\"x\"); fork #1 $display(\"y\"); #2 $display(\"z\"); join $display(\"xy\"); end #5 $display(\"w\"); join $display(\"done %0t\", $time);\n$finish;\nend\nendmodule\n",
+[
+"x",
+"y",
+"z",
+"xy",
+"w",
+"done 5"
+]
+],
+"recursion fib": [
+"\nmodule tb;\ninteger i; function automatic integer fib(input integer n); begin if (n<2) fib=n; else fib=fib(n-1)+fib(n-2); end endfunction\ninitial begin\nfor (i=0;i<8;i=i+1) $write(\"%0d \", fib(i)); $display(\"\");\n$finish;\nend\nendmodule\n",
+[
+"0 1 1 2 3 5 8 13 "
+]
+],
+"recursion gcd": [
+"\nmodule tb;\nfunction automatic integer gcd(input integer a, input integer b); begin if (b==0) gcd=a; else gcd=gcd(b, a%b); end endfunction\ninitial begin\n$display(\"%0d\", gcd(48,18));\n$finish;\nend\nendmodule\n",
+[
+"6"
+]
+],
+"compound ops": [
+"\nmodule tb;\ninteger i, j;\ninitial begin\ni=100; i-=1; i*=3; i/=2; i%=7; i<<=2; i>>=1; i|=8; i&=14; i^=5; $display(\"%0d\", i); i++; i--; i++; $display(\"%0d\", i); for (j=0;j<3;j++) $write(\"%0d\", j); $display(\"\");\n$finish;\nend\nendmodule\n",
+[
+"15",
+"16",
+"012"
+]
+],
+"compound on slice": [
+"\nmodule tb;\nreg [7:0] r; reg [7:0] m [0:3];\ninitial begin\nr=8'h0F; r[3:0]+=1; $display(\"%h\", r); m[2]=5; m[2]+=3; $display(\"%0d\", m[2]);\n$finish;\nend\nendmodule\n",
+[
+"00",
+"8"
+]
+],
+"event ping pong": [
+"\nmodule tb;\nevent a, b;\ninitial begin\nfork begin repeat (3) begin #2 -> a; @(b); $display(\"got b %0t\", $time); end end begin repeat (3) begin @(a); $display(\"got a %0t\", $time); #1 -> b; end end join\n$finish;\nend\nendmodule\n",
+[
+"got a 2",
+"got b 3",
+"got a 5",
+"got b 6",
+"got a 8",
+"got b 9"
+]
+],
+"real math": [
+"\nmodule tb;\nreal x;\ninitial begin\nx=2.0; $display(\"%f %f %f\", $sqrt(x*8.0), $pow(x,10.0), $floor(3.7)); $display(\"%0.3f\", 1.0/3.0); $display(\"%e\", 12345.678); $display(\"%g\", 0.5);\n$finish;\nend\nendmodule\n",
+[
+"4.000000 1024.000000 3.000000",
+"0.333",
+"1.234568e+04",
+"0.5"
+]
+],
+"real compare": [
+"\nmodule tb;\nreal x, y; integer i;\ninitial begin\nx=1.5; y=2; if (x < y) $display(\"lt\"); if (x*2 == 3) $display(\"eq\"); $display(\"%d %d\", x > 1, !x); i = x*3; $display(\"%0d\", i);\n$finish;\nend\nendmodule\n",
+[
+"lt",
+"eq",
+"1 0",
+"5"
+]
+],
+"real to int": [
+"\nmodule tb;\n\ninitial begin\n$display(\"%0d %0d %0d %0d\", $rtoi(-2.7), $rtoi(2.7), $rtoi(1e3), $rtoi($itor(7)/2.0));\n$finish;\nend\nendmodule\n",
+[
+"-2 2 1000 3"
+]
+],
+"real clock": [
+"\nmodule tb;\nreal half; reg clk; initial half=2.5;\ninitial begin\nclk=0; repeat (4) begin #(half) clk=~clk; $display(\"%0t %b\", $time, clk); end\n$finish;\nend\nendmodule\n",
+[
+"3 1",
+"6 0",
+"9 1",
+"12 0"
+]
+],
+"string ops": [
+"\nmodule tb;\nreg [23:0] s; reg [31:0] t;\ninitial begin\ns=\"Hi!\"; $display(\"%s|%0d|%h\", s, s==\"Hi!\", s); t={s, \"?\"}; $display(\"%s\", t);\n$finish;\nend\nendmodule\n",
+[
+"Hi!|1|486921",
+"Hi!?"
+]
+],
+"x init and reset": [
+"\nmodule tb;\nreg clk, rst; reg [3:0] q; always @(posedge clk) if (rst) q<=0; else q<=q+1;\ninitial begin\nrst=1; #1 clk=0; #1 clk=1; #1 $display(\"%b\", q); rst=0; #1 clk=0; #1 clk=1; #1 $display(\"%b\", q);\n$finish;\nend\nendmodule\n",
+[
+"0000",
+"0001"
+]
+],
+"x until written": [
+"\nmodule tb;\nreg [3:0] a; reg [3:0] b; reg [3:0] c;\ninitial begin\n$display(\"%b %d %h\", a, a, a); a=5; $display(\"%b %d %h\", a, a, a); b = a + c; $display(\"%b\", b); a[1]=1'bx; $display(\"%b %h %d\", a, a, a);\n$finish;\nend\nendmodule\n",
+[
+"xxxx  x x",
+"0101  5 5",
+"xxxx",
+"01x1 X  X"
+]
+],
+"x in if and loop": [
+"\nmodule tb;\nreg a; integer i;\ninitial begin\nif (a) $display(\"t\"); else $display(\"f\"); if (!a) $display(\"nt\"); else $display(\"nf\"); i=0; while (a) begin i=i+1; end $display(\"i=%0d\", i);\n$finish;\nend\nendmodule\n",
+[
+"f",
+"nf",
+"i=0"
+]
+],
+"x logic ops": [
+"\nmodule tb;\nreg [3:0] a, b;\ninitial begin\na=4'b1x0z; b=4'b11xx; $display(\"%b %b %b %b %b\", a&b, a|b, a^b, ~a, a~^b); $display(\"%b %b %b\", &a, |a, ^a); $display(\"%b %b %b\", a&&b, a||b, !a);\n$finish;\nend\nendmodule\n",
+[
+"1x0x 11xx 0xxx 0x1x 1xxx",
+"0 1 x",
+"1 1 0"
+]
+],
+"x compare ops": [
+"\nmodule tb;\nreg [3:0] a, b;\ninitial begin\na=4'b1x01; b=4'b1x01; $display(\"%b %b %b %b\", a==b, a!=b, a===b, a!==b); b=4'b0x01; $display(\"%b %b\", a==b, a!=b); $display(\"%b %b %b %b\", a<4'd3, a>=4'd3, a==4'd9, 4'd9==4'd9);\n$finish;\nend\nendmodule\n",
+[
+"x x 1 0",
+"0 1",
+"x x x 1"
+]
+],
+"x shifts and concat": [
+"\nmodule tb;\nreg [3:0] a; reg [1:0] n;\ninitial begin\na=4'b10x1; $display(\"%b %b %b %b\", a<<1, a>>1, a>>>1, {a, 2'b0z}); n=2'bx0; $display(\"%b\", a<<n); $display(\"%b\", {2{a[1:0]}});\n$finish;\nend\nendmodule\n",
+[
+"0x10 010x 010x 10x10z",
+"xxxx",
+"x1x1"
+]
+],
+"x selects": [
+"\nmodule tb;\nreg [3:0] a, b; reg i;\ninitial begin\na=4'b1010; i=1'bx; $display(\"%b %b %b\", a[i], a[5], a[5:2]); b=a; b[i]=1; $display(\"%b\", b); $display(\"%b\", a[2+:3]);\n$finish;\nend\nendmodule\n",
+[
+"x x xx10",
+"1010",
+"x10"
+]
+],
+"x in memory": [
+"\nmodule tb;\nreg [3:0] m [0:3]; reg i;\ninitial begin\n$display(\"%b\", m[1]); m[1]=7; $display(\"%b %b\", m[1], m[2]); i=1'bx; $display(\"%b\", m[i]); m[i]=3; $display(\"%b\", m[1]); $display(\"%b\", m[9]);\n$finish;\nend\nendmodule\n",
+[
+"xxxx",
+"0111 xxxx",
+"xxxx",
+"0111",
+"xxxx"
+]
+],
+"x case": [
+"\nmodule tb;\nreg [3:0] a;\ninitial begin\na=4'b1x0z; case (a) 4'b1x0z: $display(\"exact\"); default: $display(\"none\"); endcase casez (a) 4'b1x0?: $display(\"z-wild\"); default: $display(\"no z-wild\"); endcase casex (a) 4'b1xxx: $display(\"x-wild\"); default: $display(\"no x-wild\"); endcase\n$finish;\nend\nendmodule\n",
+[
+"exact",
+"z-wild",
+"x-wild"
+]
+],
+"x posedge negedge": [
+"\nmodule tb;\nreg c;\ninitial begin\nfork begin forever @(posedge c) $display(\"pos %0t\", $time); end begin forever @(negedge c) $display(\"neg %0t\", $time); end begin #1 c=0; #1 c=1; #1 c=1'bx; #1 c=1; #1 c=0; #1 c=1'bz; #1 c=0; end join_none #20 $finish;\n$finish;\nend\nendmodule\n",
+[
+"neg 1",
+"pos 2",
+"neg 3",
+"pos 4",
+"neg 5",
+"pos 6",
+"neg 7"
+]
+],
+"x ternary merge": [
+"\nmodule tb;\nreg c, d; reg [3:0] a, b, y;\ninitial begin\na=4'b1100; b=4'b1010; y = c ? a : b; $display(\"%b\", y); y = d ? a : a; $display(\"%b\", y); y = c ? 4'bxx11 : 4'bx011; $display(\"%b\", y);\n$finish;\nend\nendmodule\n",
+[
+"1xx0",
+"1100",
+"xx11"
+]
+],
+"x display formats": [
+"\nmodule tb;\nreg [7:0] a, b, c, d;\ninitial begin\na=8'b1x0z_x01x; $display(\"%b|%o|%h|%d|%0d|%0h|%x\", a, a, a, a, a, a, a); b=8'bxxxxxxxx; $display(\"%b|%h|%d|%0d\", b, b, b, b); c=8'bzzzzzzzz; $display(\"%h|%d\", c, c); d=8'b0000_x000; $display(\"%h|%d|%0h\", d, d, d);\n$finish;\nend\nendmodule\n",
+[
+"1x0zx01x|XXX|XX|  X|X|XX|XX",
+"xxxxxxxx|xx|  x|x",
+"zz|  z",
+"0X|  X|X"
+]
+],
+"x arithmetic": [
+"\nmodule tb;\nreg [3:0] a, b;\ninitial begin\na=4'b01x1; b=4'd3; $display(\"%b %b %b %b %b\", a+b, a-b, a*b, a/b, a%b); $display(\"%b\", -a); $display(\"%b\", a ** 2); a=5; b=0; $display(\"%b %b\", a/b, a%b);\n$finish;\nend\nendmodule\n",
+[
+"xxxx xxxx xxxx xxxx xxxx",
+"xxxx",
+"xxxx",
+"xxxx xxxx"
+]
+],
+"x signed context": [
+"\nmodule tb;\nreg signed [3:0] a, b; reg signed [7:0] c, d, e;\ninitial begin\na=-4'sd3; b=4'sbx1x0; c = a + b; $display(\"%b\", c); d = {{4{a[3]}}, a}; $display(\"%b\", d); e = a; $display(\"%b\", e);\n$finish;\nend\nendmodule\n",
+[
+"xxxxxxxx",
+"11111101",
+"11111101"
+]
+],
+"x dut combinational": [
+"\nmodule tb;\nreg [3:0] a, b; wire [3:0] y_and, y_or, y_xor; assign y_and = a & b; assign y_or = a | b; assign y_xor = a ^ b;\ninitial begin\na=4'b1100; b=4'bx1x0; #1 $display(\"%b %b %b\", y_and, y_or, y_xor); a=4'b0011; #1 $display(\"%b %b %b\", y_and, y_or, y_xor);\n$finish;\nend\nendmodule\n",
+[
+"x100 11x0 x0x0",
+"00x0 x111 x1x1"
+]
+],
+"x dut adder": [
+"\nmodule tb;\nreg [3:0] a, b; wire [3:0] s; assign s = a + b;\ninitial begin\na=4'd3; #1 $display(\"%b\", s); b=4'd4; #1 $display(\"%b\", s); b=4'bx; #1 $display(\"%b\", s);\n$finish;\nend\nendmodule\n",
+[
+"xxxx",
+"0111",
+"xxxx"
+]
+],
+"x dut mux": [
+"\nmodule tb;\nreg [3:0] a, b; reg sel; wire [3:0] y; assign y = sel ? a : b;\ninitial begin\na=4'b1010; b=4'b1011; sel=1'b1; #1 $display(\"%b\", y); sel=1'bx; #1 $display(\"%b\", y); sel=0; #1 $display(\"%b\", y);\n$finish;\nend\nendmodule\n",
+[
+"1010",
+"101x",
+"1011"
+]
+],
+"x dut flipflop": [
+"\nmodule tb;\nreg clk, d; wire q; reg r; assign q = r; always @(posedge clk) r <= d;\ninitial begin\n#1 $display(\"%b\", q); #1 clk=0; d=1; #1 clk=1; #1 $display(\"%b\", q); d=1'bx; #1 clk=0; #1 clk=1; #1 $display(\"%b\", q);\n$finish;\nend\nendmodule\n",
+[
+"x",
+"1",
+"x"
+]
+],
+"tri-state bus two drivers": [
+"\nmodule tb;\nreg e1, e2; reg [3:0] d1 = 4'b0110, d2 = 4'b1010; wire [3:0] bus; assign bus = e1 ? d1 : 4'bz; assign bus = e2 ? d2 : 4'bz;\ninitial begin\ne1=0; e2=0; #1 $display(\"%b\", bus); e1=1; #1 $display(\"%b\", bus); e1=0; e2=1; #1 $display(\"%b\", bus); e1=1; #1 $display(\"%b\", bus); d2=4'b0110; #1 $display(\"%b\", bus); e2=0; #1 $display(\"%b\", bus);\n$finish;\nend\nendmodule\n",
+[
+"zzzz",
+"0110",
+"1010",
+"xx10",
+"0110",
+"0110"
+]
+],
+"tri-state into logic": [
+"\nmodule tb;\nreg en; reg [3:0] d; wire [3:0] bus, inv; assign bus = en ? d : 4'bz; assign inv = ~bus;\ninitial begin\nen=0; #1 $display(\"%b %b\", bus, inv); en=1; d=4'b0101; #1 $display(\"%b %b\", bus, inv);\n$finish;\nend\nendmodule\n",
+[
+"zzzz xxxx",
+"0101 1010"
+]
+],
+"z literals": [
+"\nmodule tb;\nreg [3:0] a, b, c;\ninitial begin\na=4'bz; b=4'b1z0x; $display(\"%b %b %b\", a, b, a===4'bzzzz); c = a | 4'b1100; $display(\"%b\", c); $display(\"%b\", {a[1:0], b[1:0]});\n$finish;\nend\nendmodule\n",
+[
+"zzzz 1z0x 1",
+"11xx",
+"zz0x"
+]
+],
+"wire undriven is z": [
+"\nmodule tb;\nwire w; wire [1:0] v; reg a;\ninitial begin\n$display(\"%b %b\", w, v); a=1; #1 $display(\"%b\", v);\n$finish;\nend\nendmodule\n",
+[
+"z zz",
+"zz"
+]
+],
+"alu casez": [
+"\nmodule tb;\nreg [2:0] op; reg [7:0] a, b; reg [7:0] y; always @* case (op) 0: y=a+b; 1: y=a-b; 2: y=a&b; 3: y=a|b; 4: y=a^b; default: y=~a; endcase\ninitial begin\nop=0; a=8'd12; b=8'd5; repeat (6) begin #1 $display(\"%0d %0d\", op, y); op=op+1; end\n$finish;\nend\nendmodule\n",
+[
+"0 17",
+"1 7",
+"2 4",
+"3 13",
+"4 9",
+"5 243"
+]
+],
+"sync counter with reset": [
+"\nmodule tb;\nreg clk, rst; reg [3:0] q; always @(posedge clk) if (rst) q<=0; else q<=q+1;\ninitial begin\nrst=1; clk=0; repeat (3) #5 clk=~clk; rst=0; repeat (10) #5 clk=~clk; $display(\"%0d\", q);\n$finish;\nend\nendmodule\n",
+[
+"5"
+]
+],
+"async reset": [
+"\nmodule tb;\nreg clk, rst; reg [3:0] q; always @(posedge clk or posedge rst) if (rst) q<=4'b1010; else q<=q+1;\ninitial begin\nrst=0; clk=0; #1 rst=1; #1 $display(\"%b\", q); #1 rst=0; clk=1; #1 clk=0; #1 clk=1; #1 $display(\"%b\", q);\n$finish;\nend\nendmodule\n",
+[
+"1010",
+"1100"
+]
+],
+"shift register x flush": [
+"\nmodule tb;\nreg clk, d; reg [3:0] sr; always @(posedge clk) sr <= {sr[2:0], d};\ninitial begin\nclk=0; d=1; repeat (5) begin #1 clk=1; #1 clk=0; $display(\"%b\", sr); end\n$finish;\nend\nendmodule\n",
+[
+"xxx1",
+"xx11",
+"x111",
+"1111",
+"1111"
+]
+],
+"mealy fsm": [
+"\nmodule tb;\nreg clk, rst, x; reg [1:0] st; wire y; always @(posedge clk) if (rst) st<=0; else case (st) 0: st <= x ? 1 : 0; 1: st <= x ? 2 : 0; default: st <= 0; endcase assign y = (st == 2);\ninitial begin\nrst=1; clk=0; #1 clk=1; #1 clk=0; rst=0; x=1; #1 clk=1; #1 $display(\"%b %b\", st, y); clk=0; x=0; #1 clk=1; #1 $display(\"%b %b\", st, y); clk=0; x=1; #1 clk=1; #1 $display(\"%b %b\", st, y);\n$finish;\nend\nendmodule\n",
+[
+"01 0",
+"00 0",
+"01 0"
+]
+],
+"register file memory": [
+"\nmodule tb;\nreg clk, we; reg [1:0] wa, ra; reg [7:0] wd; reg [7:0] mem [0:3]; integer i; wire [7:0] rd = mem[ra]; always @(posedge clk) if (we) mem[wa] <= wd;\ninitial begin\nwe=1; for (i=0;i<4;i=i+1) begin #1 wa=i; wd=i*3; clk=1; #1 clk=0; end we=0; for (i=0;i<4;i=i+1) begin ra=i; #1 $display(\"%0d\", rd); end ra=3; #1 $display(\"%0d\", rd);\n$finish;\nend\nendmodule\n",
+[
+"0",
+"3",
+"6",
+"9",
+"9"
+]
+],
+"instance with params": [
+"module add1 #(parameter W=4) (input [W-1:0] a, output [W-1:0] y); assign y = a + 1; endmodule\nmodule tb;\nwire [7:0] y8; wire [3:0] y4; add1 #(8) u8(8'd200, y8); add1 #(4) u4(4'd15, y4);\ninitial begin\n#1 $display(\"%0d %0d\", y8, y4);\n$finish;\nend\nendmodule\n",
+[
+"201 0"
+]
+],
+"generate adder chain": [
+"\nmodule tb;\nreg [7:0] a, b; wire [7:0] s; wire c; wire [8:0] cc; assign cc[0] = 1'b0; genvar k; generate for (k=0;k<8;k=k+1) begin : g assign s[k] = a[k]^b[k]^cc[k]; assign cc[k+1] = (a[k]&b[k])|(cc[k]&(a[k]^b[k])); end endgenerate assign c = cc[8];\ninitial begin\na=8'd100; b=8'd55; #1 $display(\"%0d %b\", s, c);\n$finish;\nend\nendmodule\n",
+[
+"155 0"
+]
+],
+"signed arithmetic display": [
+"\nmodule tb;\nreg signed [7:0] a, b;\ninitial begin\na=-8'sd100; b=8'sd27; $display(\"%0d %0d %0d %0d\", a+b, a-b, a*b, a/b); $display(\"%0d %0d\", a>>>2, a<<<1); $display(\"%0d\", $signed(8'hF0) + 8'sd1);\n$finish;\nend\nendmodule\n",
+[
+"-73 -127 116 -3",
+"-25 56",
+"-15"
+]
+],
+"concat lvalue": [
+"\nmodule tb;\nreg c; reg [3:0] s; reg [3:0] a; reg [3:0] b;\ninitial begin\n{c, s} = 4'd9 + 4'd8; $display(\"%b %b\", c, s); {a[1:0], b} = 6'b101101; $display(\"%b %b\", a, b);\n$finish;\nend\nendmodule\n",
+[
+"1 0001",
+"xx10 1101"
+]
+],
+"replication and nested concat": [
+"\nmodule tb;\nreg [1:0] a;\ninitial begin\na=2'b10; $display(\"%b %b %b\", {3{a}}, {a, {2{a[0]}}}, {{2{a[1]}}, a});\n$finish;\nend\nendmodule\n",
+[
+"101010 1000 1110"
+]
+],
+"named block disable and loop": [
+"\nmodule tb;\ninteger i;\ninitial begin\nbegin : outer for (i=0;i<10;i=i+1) begin if (i==3) disable outer; $display(\"i=%0d\", i); end end $display(\"end %0d\", i);\n$finish;\nend\nendmodule\n",
+[
+"i=0",
+"i=1",
+"i=2",
+"end 3"
+]
+],
+"task with output and delay": [
+"\nmodule tb;\ninteger r; task dbl(input integer v, output integer o); begin #3 o = v*2; end endtask\ninitial begin\ndbl(5, r); $display(\"%0d at %0t\", r, $time);\n$finish;\nend\nendmodule\n",
+[
+"10 at 3"
+]
+],
+"display formats width": [
+"\nmodule tb;\n\ninitial begin\n$display(\"[%5d][%-5d][%05d][%5h][%-8b][%c][%s]\", 42, 42, 42, 8'hAB, 4'b101, 8'd65, \"hi\");\n$finish;\nend\nendmodule\n",
+[
+"[   42][42   ][00042][   ab][0101    ][A][hi]"
+]
+],
+"timescale and time": [
+"\nmodule tb;\n\ninitial begin\n#7 $display(\"%0t\", $time); #3 $display(\"%0t\", $time); $display(\"%0d\", $time + 1);\n$finish;\nend\nendmodule\n",
+[
+"7",
+"10",
+"11"
+]
+],
+"always star sensitivity": [
+"\nmodule tb;\nreg a, b; reg y; always @(a or b) y = a & b;\ninitial begin\na=0; b=0; #1 a=1; #1 b=1; #1 $display(\"%b\", y);\n$finish;\nend\nendmodule\n",
+[
+"1"
+]
+],
+"nonblocking swap": [
+"\nmodule tb;\ninteger a, b;\ninitial begin\na=1; b=2; #1; a <= b; b <= a; #1 $display(\"%0d %0d\", a, b);\n$finish;\nend\nendmodule\n",
+[
+"2 1"
+]
+],
+"blocking order": [
+"\nmodule tb;\ninteger a, b;\ninitial begin\na=1; a=a+1; b=a; a=a*3; $display(\"%0d %0d\", a, b);\n$finish;\nend\nendmodule\n",
+[
+"6 2"
+]
+],
+"repeat with event": [
+"\nmodule tb;\nreg c;\ninitial begin\nc=0; fork repeat (3) begin #2 c=~c; end begin repeat (3) @(c) $display(\"c=%b at %0t\", c, $time); end join\n$finish;\nend\nendmodule\n",
+[
+"c=1 at 2",
+"c=0 at 4",
+"c=1 at 6"
+]
+],
+"wait statement": [
+"\nmodule tb;\nreg go = 0;\ninitial begin\nfork #4 go=1; begin wait (go); $display(\"go at %0t\", $time); end join\n$finish;\nend\nendmodule\n",
+[
+"go at 4"
+]
+],
+"always with delay clock gen": [
+"\nmodule tb;\nreg clk; reg [3:0] cnt=0; always #5 clk=~clk; always @(posedge clk) cnt<=cnt+1;\ninitial begin\nclk=0; #50 $display(\"%d\", cnt);\n$finish;\nend\nendmodule\n",
+[
+" 5"
+]
+],
+"fsm": [
+"\nmodule tb;\nreg clk, rst; reg [1:0] st; always #5 clk=~clk; always @(posedge clk or posedge rst) if (rst) st<=0; else case(st) 0: st<=1; 1: st<=2; 2: st<=3; 3: st<=0; endcase\ninitial begin\nrst=1; clk=0; #12 rst=0; #100 $display(\"%d\", st);\n$finish;\nend\nendmodule\n",
+[
+"2"
+]
+],
+"shift register": [
+"\nmodule tb;\nreg clk, rst; reg [7:0] sh; always #5 clk=~clk; always @(posedge clk) sh<={sh[6:0], ~sh[7]};\ninitial begin\nrst=0; sh=0; clk=0; #100 $display(\"%b\", sh);\n$finish;\nend\nendmodule\n",
+[
+"11111100"
+]
+],
+"bitwise not widths": [
+"\nmodule tb;\nreg [3:0] a; reg [7:0] w;\ninitial begin\na=4'b0101; $display(\"%b %b\", ~a, ~a & 8'hFF); w=~a; $display(\"%b\", w);\n$finish;\nend\nendmodule\n",
+[
+"1010 11111010",
+"11111010"
+]
+],
+"negative display": [
+"\nmodule tb;\ninteger a; reg signed [7:0] b;\ninitial begin\na=-5; $display(\"%d %h %b\", a, a, a); b=-5; $display(\"%d\", b);\n$finish;\nend\nendmodule\n",
+[
+"         -5 fffffffb 11111111111111111111111111111011",
+"  -5"
+]
+],
+"display no format": [
+"\nmodule tb;\nreg [3:0] a;\ninitial begin\na=7; $display(a); $display(\"x\", a, \"y\");\n$finish;\nend\nendmodule\n",
+[
+" 7",
+"x 7y"
+]
+],
+"monitor": [
+"\nmodule tb;\nreg a;\ninitial begin\n$monitor(\"m %0d %b\", $time, a); a=0; #1 a=1; #1 a=1; #1 a=0;\n$finish;\nend\nendmodule\n",
+[
+"m 0 0",
+"m 1 1",
+"m 3 0"
+]
+],
+"strobe": [
+"\nmodule tb;\nreg [3:0] a;\ninitial begin\na=1; $strobe(\"s %d\", a); a=2;\n$finish;\nend\nendmodule\n",
+[
+"s  2"
+]
+],
+"write": [
+"\nmodule tb;\n\ninitial begin\n$write(\"a\"); $write(\"b%d\", 3); $display(\"\");\n$finish;\nend\nendmodule\n",
+[
+"ab          3"
+]
+],
+"ternary chain": [
+"\nmodule tb;\ninteger i; reg [1:0] a; reg [7:0] y;\ninitial begin\nfor (i=0;i<4;i=i+1) begin a=i; y = a==0 ? 10 : a==1 ? 20 : a==2 ? 30 : 40; $display(\"%d\", y); end\n$finish;\nend\nendmodule\n",
+[
+" 10",
+" 20",
+" 30",
+" 40"
+]
+],
+"for loop nested": [
+"\nmodule tb;\ninteger i,j;\ninitial begin\nfor (i=0;i<3;i=i+1) for (j=0;j<2;j=j+1) $display(\"%d%d\", i, j);\n$finish;\nend\nendmodule\n",
+[
+"          0          0",
+"          0          1",
+"          1          0",
+"          1          1",
+"          2          0",
+"          2          1"
+]
+],
+"disable block": [
+"\nmodule tb;\ninteger i;\ninitial begin\nbegin: blk for (i=0;i<10;i=i+1) begin if (i==3) disable blk; $display(\"%d\", i); end end\n$finish;\nend\nendmodule\n",
+[
+"          0",
+"          1",
+"          2"
+]
+],
+"conditional compile": [
+"\nmodule tb;\n\ninitial begin\n`ifdef FOO\n$display(\"foo\");\n`else\n$display(\"nofoo\");\n`endif\n`define K 5\n$display(\"%d\", `K+1);\n$finish;\nend\nendmodule\n",
+[
+"nofoo",
+"          6"
+]
+],
+"array of regs index x": [
+"\nmodule tb;\ninteger i; reg [3:0] idx; reg [7:0] m [0:3]; initial m[2]=7; initial m[0]=0;\ninitial begin\ni=2; $display(\"%d\", m[i]); idx=4'bx; m[idx]=1; $display(\"%d\", m[0]);\n$finish;\nend\nendmodule\n",
+[
+"  7",
+"  0"
+]
+],
+"compare x": [
+"\nmodule tb;\nreg [3:0] a;\ninitial begin\na=4'bx; $display(\"%b %b %b\", a==0, a<1, a===4'bx); if (a) $display(\"t\"); else $display(\"f\");\n$finish;\nend\nendmodule\n",
+[
+"x x 1",
+"f"
+]
+],
+"posedge x": [
+"\nmodule tb;\nreg c; integer n=0; always @(posedge c) n=n+1;\ninitial begin\nc=1'bx; #1 c=1; #1 c=0; #1 $display(\"%d\", n);\n$finish;\nend\nendmodule\n",
+[
+"          1"
+]
+]
+}

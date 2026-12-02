@@ -32,7 +32,7 @@ for key, doc_attr in (("vlsi", "vdoc"), ("systemverilog", "sdoc")):
     chk(f"[{key}] Apply recompiles with the macro", "q + 2" in ed.get_text() or doc.valid)
     # run + waveform
     dock.run(); pump(6); wv = dock.tab["wave"]; res = doc.last_run
-    chk(f"[{key}] run uses the settings (6 cycles)", res is not None and res.error is None and 50 <= res.end_time <= 100 and any(b[1] - a[1] == 2 for a, b in zip(res.waves[next(n for n in res.waves if n.endswith("q"))], res.waves[next(n for n in res.waves if n.endswith("q"))][1:])))
+    chk(f"[{key}] run uses the settings (6 cycles)", res is not None and res.error is None and 50 <= res.end_time <= 100 and any(isinstance(a[1], int) and isinstance(b[1], int) and b[1] - a[1] == 2 for a, b in zip(res.waves[next(n for n in res.waves if n.endswith("q"))], res.waves[next(n for n in res.waves if n.endswith("q"))][1:])))
     chk(f"[{key}] waveform tab shows the signals", dock.cur == "wave" and len(wv.shown) >= 3)
     q = next(n for n in wv.names if n.endswith("q")); wv.rvar.set("bin"); wv.radix = "bin"; wv.draw(); chk(f"[{key}] radix switch changes the number format", wv._fmt(5, 4) == "0101b")
     wv.radix = "signed"; chk(f"[{key}] signed radix", wv._fmt(15, 4) == "-1" and wv._fmt(3, 4) == "3"); wv.radix = "dec"; chk(f"[{key}] decimal radix", wv._fmt(9, 4) == "9"); wv.radix = "hex"

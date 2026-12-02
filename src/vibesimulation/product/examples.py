@@ -3,7 +3,7 @@
 Registry pattern: ``EXAMPLES`` lists every example; ``for_section(name)`` filters. Adding an example is adding one entry.
 """
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)

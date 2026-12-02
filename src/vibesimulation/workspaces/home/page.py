@@ -1,4 +1,4 @@
-"""Home page: greeting, big tiles (Logisim, Import & AI, Multisim, VLSI, SystemVerilog) and your recent files."""
+"""Home page: greeting, big tiles (Logisim, Import & AI, Multisim, VLSI, SystemVerilog, Mathematics) and your recent files."""
 import os
 import tkinter as tk
 
@@ -8,7 +8,8 @@ TILES = (("logisim", "⊞", "Logisim", "Digital circuits: gates, adders, MUX, de
          ("import", "✦", "Import & AI", "Insert a photo or screenshot, choose an AI model\n(local or cloud) and turn it into a circuit.", "Ctrl+3"),
          ("multisim", "∿", "Multisim", "Electrical circuits: resistors, sources, diodes…\nDC results and a SPICE netlist for Multisim.", "Ctrl+4"),
          ("vlsi", "⬡", "VLSI", "Write a circuit as Verilog.\nSee it drawn as a circuit with its truth table.", "Ctrl+5"),
-         ("systemverilog", "◈", "SystemVerilog", "Write a circuit in SystemVerilog: logic, enum, struct,\npackages, always_ff / always_comb.", "Ctrl+6"))
+         ("systemverilog", "◈", "SystemVerilog", "Write a circuit in SystemVerilog: logic, enum, struct,\npackages, always_ff / always_comb.", "Ctrl+6"),
+         ("maths", "∑", "Mathematics", "Graphs, a calculator, a MATLAB-style Lab with plots and a\ndebugger, and a Python editor linked to it.", "Ctrl+7"))
 
 
 class Tile(Focusable):
@@ -26,12 +27,14 @@ class Tile(Focusable):
         c = self.ctx; self.configure(width=c.dp(self.W) + 8, height=c.dp(40) + c.dp(72) + c.f_title.metrics("linespace") + 3 * c.f_small.metrics("linespace") + c.dp(44) + 8); self.draw()
 
     def _h(self, v):
-        self.hover = v; tgt = 1.0 if v else 0.0
+        self.hover = v; self._tgt = 1.0 if v else 0.0
+        if getattr(self, "_job", None): self.after_cancel(self._job); self._job = None        # one animation at a time (two would fight for ever)
         def step():
+            self._job = None
             try:
-                d = tgt - self._lift
-                if not self.ctx.motion or abs(d) < 0.1: self._lift = tgt; self.draw(); return
-                self._lift += d * 0.5; self.draw(); self.after(16, step)
+                d = self._tgt - self._lift
+                if not self.ctx.motion or abs(d) < 0.1 or not self.winfo_ismapped(): self._lift = self._tgt; self.draw(); return
+                self._lift += d * 0.5; self.draw(); self._job = self.after(16, step)
             except tk.TclError: pass
         step()
 

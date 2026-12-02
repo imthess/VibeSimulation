@@ -1,4 +1,5 @@
 """The application shell: top menu bar + one page at a time (Home, Logisim, Import & AI, Multisim, VLSI, Settings)."""
+from vibesimulation.ui.focus import focus_widget, app_has_focus
 import time
 import tkinter as tk
 
@@ -17,6 +18,7 @@ from vibesimulation.workspaces.home.page import HomePage
 from vibesimulation.workspaces.ai_import.ui.import_page import ImportPage
 from vibesimulation.workspaces.multisim.workspace import MultisimPage
 from vibesimulation.workspaces.activity.ui.activity_page import ActivityPage
+from vibesimulation.workspaces.maths.ui.hub import MathsHub
 from vibesimulation.workspaces.settings.page import SettingsPage
 from vibesimulation.workspaces.logisim.workspace import WorkspacePage
 from vibesimulation.workspaces.systemverilog.actions import SystemVerilogActions
@@ -26,7 +28,7 @@ from vibesimulation.workspaces.verilog.workspace import VlsiPage
 from vibesimulation.ui.look.theme import SCALES, system_dark
 from vibesimulation.ui.look import platform
 WORKSPACES = ("logisim", "multisim", "vlsi", "systemverilog")        # the pages the menus and shortcuts act on
-TITLES = {"home": "Home", "logisim": "Logisim", "import": "Import & AI", "multisim": "Multisim", "vlsi": "VLSI", "systemverilog": "SystemVerilog", "settings": "Settings", "activity": "Activity"}
+TITLES = {"home": "Home", "logisim": "Logisim", "import": "Import & AI", "multisim": "Multisim", "vlsi": "VLSI", "systemverilog": "SystemVerilog", "settings": "Settings", "activity": "Activity", "maths": "Mathematics"}
 
 
 class MainWindow:
@@ -66,6 +68,7 @@ class MainWindow:
         self.sactions = SystemVerilogActions(ctx, self.sdoc, self.pages["systemverilog"].views["table"])
         for v in self.pages["systemverilog"].views.values():
             if hasattr(v, "main"): v.main = self
+        self.pages["maths"] = MathsHub(ctx, self.stage, self)
         self.pages["settings"] = SettingsPage(ctx, self.stage, self)
         self.pages["activity"] = ActivityPage(ctx, self.stage, self)
         self.assist = AssistantUI(ctx, self)                    # the round AI button and its prompt bar float over every page
@@ -76,12 +79,20 @@ class MainWindow:
         for f in (root, self.top, self.mid, self.col, self.stage, self.bottom, *self.pages.values()): ctx.glass.attach(f)      # the glass backdrop shows through every container
         self._bind_keys()
         ctx.themed.append(lambda: [w.configure(bg=ctx.P["bg"]) for w in (root, self.stage, self.col, self.mid, self.top, self.bottom)])
-        ctx.apply(); self.adoc.load_sample(); self.vdoc.load_sample(); self.sdoc.load_sample(); self.doc.load_sample()
+        ctx.apply(); self._samples = {"logisim": self.doc, "multisim": self.adoc, "vlsi": self.vdoc, "systemverilog": self.sdoc}
+        self._skipped = set(); self._ours = set(); self._sample_done = set()                                       # the sample designs load after the window is up (the SystemVerilog one alone takes half a second)
+        for key, d in self._samples.items(): d.subscribe(lambda kind, key=key: self._sample_done.add(key) if kind in ("changed", "circuits") else None)
         self.show("home")
+        root.after(150, lambda: self._load_samples(["logisim", "multisim", "vlsi", "systemverilog"]))
         from vibesimulation.product.hooks import ProductHooks
         self.hooks = ProductHooks(self); self.hooks.start()
+        from vibesimulation.ui.window.health import Health
+        self.health = Health(self)                              # logs every crash and every broken-looking widget to the Activity page
+        from vibesimulation.ui.window.tracker import Tracker
+        self.tracker = Tracker(self); self.recording_changed(first=True)       # the interaction recorder: off unless Settings > Activity turns it on
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.bind("<FocusIn>", self._focus_in, add="+"); root.after(6000, self._watch_system)
+        self._report_last = time.time(); root.after(60000, self._report_tick)
 
     # ---- keyboard
     def _bind_keys(self):
@@ -90,7 +101,7 @@ class MainWindow:
             def f(e):
                 if self.ctx.kbd != v:
                     self.ctx.kbd = v
-                    w = root.focus_get()
+                    w = focus_widget(root)
                     if w is not None and hasattr(w, "draw"):
                         try: w.draw()
                         except Exception: pass
@@ -98,6 +109,10 @@ class MainWindow:
         root.bind_all("<KeyPress-Tab>", kbd(True), add="+"); root.bind_all("<ISO_Left_Tab>", kbd(True), add="+"); root.bind_all("<ButtonPress>", kbd(False), add="+")
         def fire(c, e=None):
             if e is not None and e.widget.winfo_toplevel() is not root: return "break"
+            if e is not None:                                         # these bindings stop the event, so the recorder's own binding would never see it
+                from vibesimulation.common.interactions import record
+                from vibesimulation.ui.window.tracker import key_name
+                record("key", f"pressed {key_name(e) or c.keys}: {c.title}", str(self.current))
             root.after(1, c.fn); return "break"
         for c in self.commands:
             for seq in c.seqs:
@@ -226,20 +241,78 @@ class MainWindow:
 
     def _watch_system(self):
         try:
-            if self.ctx.mode == "system": self._check_system()
-            self.root.after(6000, self._watch_system)
+            if self.ctx.mode == "system" and app_has_focus(self.root): self._check_system()        # a process is started for each check: only while the program is in use
+            self.root.after(30000, self._watch_system)                                                       # (coming back to the window also checks: _focus_in)
         except tk.TclError: pass
 
     # ---- navigation
+    def ensure_sample(self, key):
+        """Load a workspace's sample design now, unless something was loaded into it already (a file, an example, a recovered session)."""
+        if key not in self._samples: return
+        if key in self._sample_done:
+            if key not in self._ours: self._skipped.add(key)          # the user got there first: their work stays
+            return
+        self._sample_done.add(key)
+        self._ours.add(key)
+        try: self._samples[key].load_sample()
+        finally: self._sample_done.add(key)
+
+    def _load_samples(self, todo):
+        if not todo:
+            if not self._skipped and hasattr(self, "hooks"): self.hooks.rec.start(self)           # the samples are the starting point, not unsaved work
+            return
+        try:
+            first = self.current if self.current in todo else todo[0]
+            self.ensure_sample(first)
+            rest = [k for k in todo if k != first]
+            if rest: self.root.after(40, lambda: self._load_samples(rest))
+        except tk.TclError: pass
+
     def show(self, name):
+        self.ensure_sample(name) if name in WORKSPACES else None
         if self.current: self.pages[self.current].pack_forget()
-        self.current = name; self.pages[name].pack(fill="both", expand=True)
+        prev, self.current = self.current, name; self.pages[name].pack(fill="both", expand=True); self.root._vs_page = name
+        if prev != name:
+            from vibesimulation.common.interactions import record
+            record("page", f"opened the {TITLES.get(name, name)} page", TITLES.get(prev, prev or ""))
         self.publish_project()
         self.menubar.set_page(name, TITLES[name]); self.rail.set(name); self.place_side()
         if name == "settings": self.pages[name].refresh()
         self.status.refresh(); self.assist.on_page(name)
+        self._recent = [name] + [p for p in getattr(self, "_recent", []) if p != name][:1]            # this page and the one before stay painted; older ones free their pictures
+        self.root.after_idle(lambda: self.ctx.glass.release([str(self.pages[p]) for p in self._recent]))
         try: self.pages[name].focus_first()
         except AttributeError: pass
+
+    # ---- Logisim <-> Verilog: the same circuits, carried from one workspace to the other
+    def to_logisim(self):
+        """Open the Verilog project in the Logisim workspace (every module becomes a circuit; nothing is lost but the layout)."""
+        if not self.vdoc.valid: self.ctx.say("Open in Logisim", "There is no valid circuit yet. Fix the Verilog first."); return False
+        self.doc.load_project(self.vdoc.project_text()); self.doc.set_inputs({}); self.show("logisim"); return True
+
+    def to_verilog(self):
+        """Open the Logisim project in the Verilog workspace (every circuit becomes a module)."""
+        text = self.logisim_as_verilog()
+        if text is None: return False
+        errs = self.vdoc.set_verilog(text)
+        if errs: self.ctx.say("Open in Verilog", "\n".join(f"line {ln}: {m}" for ln, m in errs[:8])); return False
+        self.vdoc.set_inputs({}); self.show("vlsi"); return True
+
+    def logisim_as_verilog(self):
+        """The Logisim project as Verilog text, or None (after telling the person why)."""
+        from vibesimulation.workspaces.logisim.export.verilog_live import project_verilog
+        text, why = project_verilog(self.doc)
+        if text is None: self.ctx.say("Verilog from Logisim", why)
+        return text
+
+    def logisim_verilog_save(self):
+        import re
+        text = self.logisim_as_verilog()
+        if text is None: return
+        used = sorted(set(re.findall(r"\bvs_\w+", text)))
+        head = "// Written by VibeSimulation.\n" + (f"// Library parts used ({', '.join(used)}) are VibeSimulation cells with Logisim's behaviour; other tools need their own models for them.\n" if used else "")
+        p = self.actions._save("Save Verilog", ".v", f"{self.doc.cur}.v", head + "\n" + text)
+        if p: self.ctx.say("Saved", p)
 
     def open_image(self):
         self.show("import"); self.pages["import"].view.pick_image()
@@ -286,7 +359,34 @@ class MainWindow:
             t = page.views["table"]; t.show_mid.set(self.ctx.cfg.get("show_mid", True)); t.rebuild(); page.views["circuit"].draw()
         self.adoc.notify("changed")
 
+    def recording_changed(self, first=False):
+        """Settings > Activity changed: tell the recorder (and the log, so the person can see recording was on)."""
+        from vibesimulation.common import activity
+        from vibesimulation.common.interactions import REC
+        flipped = REC.configure(self.ctx.cfg)
+        if flipped or (first and REC.on): activity.log("app", "interaction recording turned " + ("on (nothing is written to disk)" if REC.on else "off"), "info")
+
+    # ---- automatic activity reports (Settings > Activity; off by default)
+    def report_autosave(self, reason):
+        from vibesimulation.common import activity
+        from vibesimulation.workspaces.activity.export import autosave
+        if not autosave.enabled(self.ctx.cfg): return
+        try:
+            for p in autosave.save_now(self.ctx.cfg): activity.log("app", f"activity report saved ({reason}): {p}", "ok")
+        except (autosave.AutosaveError, OSError) as e: activity.log("app", f"activity report was not saved: {e}", "warn")
+        self._report_last = time.time()
+
+    def _report_tick(self):
+        try:
+            when = str(self.ctx.cfg.get("report_when", "quit"))
+            if when.isdigit() and time.time() - self._report_last >= int(when) * 60: self.report_autosave(f"every {when} minutes")
+            self.root.after(60000, self._report_tick)
+        except tk.TclError: pass
+
     def close(self):
+        self.report_autosave("when the program closed")
+        from vibesimulation.common.interactions import record
+        record("focus", "closed the program", str(self.current))
         self.hooks.finish()
         self.pages["import"].view.settings()
         try:

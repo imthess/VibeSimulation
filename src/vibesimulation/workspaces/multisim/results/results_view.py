@@ -95,7 +95,7 @@ class ResultsView(View):
                 for lab, val in p.info(d.volts, {}): add((f"      {lab}", val, "", ""))
         tot = sum(r[2] for k, r in d.results.items() if r[2] > 0 and fo.allows_part(k))
         warn = f"⚠ Incomplete circuit: {len(d.netlist.floating())} unconnected terminal(s)  ·  " if d.netlist.floating() else ""
-        self.status.config(text=f"{warn}DC operating point{"  ·  showing " + fo.label() if fo.active else ""}  ·  total power delivered to {"the chosen parts" if fo.active else "parts"}: {fmt_si(tot, 'W', dg)}")
+        self.status.config(text=warn + "DC operating point" + ("  ·  showing " + fo.label() if fo.active else "") + "  ·  total power delivered to " + ("the chosen parts" if fo.active else "parts") + ": " + fmt_si(tot, "W", dg))
 
     def copy(self):
         t = "\n".join("\t".join(r) for r in self.rows); self.ctx.root.clipboard_clear(); self.ctx.root.clipboard_append(t); self.ctx.root.update()

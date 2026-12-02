@@ -7,7 +7,6 @@ unchanged, otherwise generated from the circuit. Its project (list of circuits) 
 import vibesimulation.workspaces.logisim.core.layoutstate as LS
 import vibesimulation.workspaces.logisim.core.project as PRJ
 from vibesimulation.workspaces.logisim.core.document import Document
-from vibesimulation.workspaces.logisim.core.model import Circuit
 from vibesimulation.workspaces.logisim.core.serializer import dumps
 from vibesimulation.workspaces.verilog.project.compiler import compile_text
 from vibesimulation.workspaces.verilog.project.hints import lines_from_hints
@@ -120,7 +119,7 @@ class VlsiDocument(Document):
             if n == newcur: continue
             LS.apply(circ, (self.circuits.get(n) or {}).get("state") or {})
             self.circuits[n] = {"text": dumps(circ), "state": LS.extract(circ)}
-            self.snaps.put(n, result.slices[n], canonical(self.circuits[n]["text"]))
+            if n in result.slices: self.snaps.put(n, result.slices[n], canonical(self.circuits[n]["text"]))          # a module made by a parameter override (add_W8) has no text of its own
         if newcur != self.cur:                                   # show the top module; a blank leftover circuit is removed
             old = self.cur; blank = not (self.circuit and (self.circuit.components or self.circuit.inputs or self.circuit.outputs))
             self.circuits[old] = {"text": self.text, "state": self.state}

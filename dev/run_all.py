@@ -10,7 +10,7 @@ import glob, json, os, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-HEADLESS = ["svtest", "instrtest", "sweeptest", "noisetest", "exampletest", "producttest", "analogtest4", "finetunetest", "keytest", "autodetecttest", "tokentest", "hdliotest", "simsettingstest", "tbinittest", "ic_test"]
+HEADLESS = ["svtest", "instrtest", "sweeptest", "noisetest", "exampletest", "producttest", "analogtest4", "finetunetest", "keytest", "autodetecttest", "tokentest", "hdliotest", "simsettingstest", "tbinittest", "ic_test", "ic_datasheet_check", "multisim_audit", "iverilog_diff", "verilog_lang_test", "verilog_xz_test", "sim4_soundness", "verilog_baked_test", "interchange_test", "interactions_test", "maths_test", "lab_test", "mathcode_test", "mathtree_test", "security_test", "cmos_logic_test", "analogtest", "analogtest3", "actest3", "spicetest2", "analogtest2", "actest", "spicetest", "ngparts_test", "multisim_fuzz_test", "multisim_screens_test", "version_check"]
 # Scripts that are not tests of the app as it is now: they need Logisim 2.7.1 (dev/logisim.jar), take a file as argument, or are old one-off experiments.
 SKIP = {"guitest": "first prototype test of the old single-window layout", "geotest": "needs logisim.jar", "gen_defaults": "needs logisim.jar", "semtest": "needs logisim.jar", "randtest": "needs logisim.jar"}
 TIMEOUT = 420
@@ -27,7 +27,7 @@ def run(name, window):
     t0 = time.time()
     try:
         p = subprocess.run([sys.executable, os.path.join(HERE, name + ".py")], capture_output=True, text=True, timeout=TIMEOUT, env=env, cwd=ROOT)
-        out = (p.stdout or "") + (p.stderr or ""); bad = [l for l in out.split("\n") if l.startswith("FAIL")]
+        out = (p.stdout or "") + (p.stderr or ""); bad = [l for l in out.split("\n") if l.startswith("FAIL") and not l.startswith("FAILURES: 0")]
         ok = p.returncode == 0 and not bad and "Traceback" not in out
         why = "" if ok else (bad[0][:110] if bad else (out.strip().split("\n")[-1][:110] if out.strip() else f"exit code {p.returncode}"))
     except subprocess.TimeoutExpired: ok, why = False, f"no answer after {TIMEOUT} s"

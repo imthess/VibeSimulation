@@ -1,0 +1,69 @@
+{
+ "title": "sim6.2_bjt_divider_bias",
+ "components": [
+  {
+   "id": "V1",
+   "type": "VoltageSource",
+   "value": "10",
+   "nodes": [
+    "1",
+    "0"
+   ]
+  },
+  {
+   "id": "R1",
+   "type": "Resistor",
+   "value": "10k",
+   "nodes": [
+    "1",
+    "2"
+   ]
+  },
+  {
+   "id": "R5",
+   "type": "Resistor",
+   "value": "10k",
+   "nodes": [
+    "2",
+    "0"
+   ]
+  },
+  {
+   "id": "R2",
+   "type": "Resistor",
+   "value": "220k",
+   "nodes": [
+    "2",
+    "4"
+   ]
+  },
+  {
+   "id": "R3",
+   "type": "Resistor",
+   "value": "470",
+   "nodes": [
+    "1",
+    "3"
+   ]
+  },
+  {
+   "id": "R4",
+   "type": "Resistor",
+   "value": "560",
+   "nodes": [
+    "5",
+    "0"
+   ]
+  },
+  {
+   "id": "Q1",
+   "type": "NPN",
+   "bf": "120",
+   "nodes": [
+    "3",
+    "4",
+    "5"
+   ]
+  }
+ ]
+}

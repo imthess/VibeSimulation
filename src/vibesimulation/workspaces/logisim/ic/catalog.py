@@ -8,7 +8,7 @@ A *unit* is one repeated block of a package (one NAND gate of a 7400, one flip-f
 lists ``role -> pin`` for its own pins; ``common`` lists pins shared by all units (clock, clear, select ...).
 Roles ending in ``_n`` are active-low controls (an unused one is tied to VCC, any other unused input to GND).
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
@@ -56,11 +56,6 @@ class Chip:
     def pin_name(self, n): return self.pinout[n - 1].name
 
     def pin_kind(self, n): return self.pinout[n - 1].kind
-
-    def common_map(self): return dict(self.common)
-
-    def signal_pins(self):
-        return [i + 1 for i, p in enumerate(self.pinout) if p.kind in ("in", "out", "io")]
 
 
 def _pinout(text):
@@ -120,9 +115,11 @@ _add("7434", "hex buffer gate", "Gates", _LHEX, _gates("BUF", _LHEX_UNITS))
 _add("7436", "quad 2-input NOR gate", "Gates", _L2)
 _add("7438", "quad 2-input NAND gate (open-collector)", "Gates", _L2, notes="Open-collector outputs: each output needs a pull-up resistor to VCC.")
 _add("7486", "quad 2-input XOR gate", "Gates", _L2, _gates("XOR2", _L2_UNITS))
-_add("74266", "quad 2-input XNOR gate (open-collector)", "Gates", _L2, _gates("XNOR2", _L2_UNITS),
+_L266 = "1A 1B 1Y> 2Y> 2A 2B GND 3A 3B 3Y> 4Y> 4A 4B VCC"                  # 74266 / 747266 layout (datasheet: TI SN74HC266, CD74HC7266, Renesas HD74LS266)
+_L266_UNITS = [((1, 2), 3), ((5, 6), 4), ((8, 9), 10), ((12, 13), 11)]
+_add("74266", "quad 2-input XNOR gate (open-collector)", "Gates", _L266, _gates("XNOR2", _L266_UNITS),
      notes="Open-collector outputs: each output needs a 1 k pull-up resistor to VCC.")
-_add("747266", "quad 2-input XNOR gate", "Gates", _L2)
+_add("747266", "quad 2-input XNOR gate", "Gates", _L266)
 _add("7451", "dual AND-OR-INVERT gate", "Gates", "1A 2A 2B 2C 2D 2Y> GND 1Y> 1C 1D NC NC 1B VCC")
 _add("7454", "Four wide AND-OR-INVERT gate", "Gates", "A C D E F NC GND Y> G H NC NC B VCC")
 _add("7458", "dual AND-OR gate", "Gates", "A0 A1 B1 C1 D1 Y1> GND Y0> D0 E0 F0 B0 C0 VCC")
@@ -226,13 +223,6 @@ _add("74381", "arithmetic logic unit (ALU)", "Arithmetic", "A1 B1 A0 B0 S0 S1 S2
 def chip(part):
     return CHIPS[str(part)]
 
-
-def by_family():
-    out = {}
-    for c in CHIPS.values():
-        out.setdefault(c.family, []).append(c)
-    for v in out.values(): v.sort(key=lambda c: (len(c.part), c.part))
-    return out
 
 
 def all_chips():

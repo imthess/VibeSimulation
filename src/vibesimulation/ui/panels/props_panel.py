@@ -1,6 +1,7 @@
 """Properties panel at the bottom of the side bar (like Logisim-evolution's attribute table).
 
 A page gives it a title and a list of fields; every change is applied the moment it is committed (Enter, leaving the box, choosing from a list)."""
+from vibesimulation.ui.focus import focus_widget
 import tkinter as tk
 from tkinter import ttk
 
@@ -28,7 +29,7 @@ class PropsPanel(tk.Frame):
             if isinstance(ch, tk.Label): ch.configure(bg=P["card"], fg=P["muted"])
 
     def focus_inside(self):
-        f = self.focus_get() if self.winfo_exists() else None
+        f = focus_widget(self) if self.winfo_exists() else None
         return f is not None and str(f).startswith(str(self.grid_f))
 
     def show(self, title, sub, fields, sig):

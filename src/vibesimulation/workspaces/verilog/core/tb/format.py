@@ -5,12 +5,21 @@ An argument is an Arg: a number with its width and signedness, or a piece of tex
 import re
 from vibesimulation.workspaces.verilog.core.lexer import VError
 class Arg:
-    __slots__ = ("val", "width", "signed", "text")
+    __slots__ = ("val", "width", "signed", "text", "real", "unk")
 
-    def __init__(self, val=0, width=32, signed=False, text=None): self.val, self.width, self.signed, self.text = val, width, signed, text
+    def __init__(self, val=0, width=32, signed=False, text=None, real=None, unk=0):
+        self.val, self.width, self.signed, self.text, self.real, self.unk = val, width, signed, text, real, unk       # unk: the bits that are x or z
+        if real is not None: self.val, self.width, self.signed = _round(real), 64, True
 
     def sval(self):
         return self.val - (1 << self.width) if self.signed and self.val >> (self.width - 1) & 1 else self.val
+
+
+def _round(v):
+    """A real turned into an integer the Verilog way: to the nearest, halves away from zero."""
+    import math
+    if v != v or v in (float("inf"), float("-inf")): return 0
+    return int(math.floor(abs(v) + 0.5)) * (-1 if v < 0 else 1) & ((1 << 64) - 1)
 
 
 _SPEC = re.compile(r"%([-0]*)(\d*)(?:\.(\d+))?([a-zA-Z%])")
@@ -39,7 +48,22 @@ def digits_dec(a):
     return len(str((1 << a.width) - 1))
 
 
+def render_unknown(a, conv, minimal):
+    """%b %o %h %d %t of a value that has x or z bits."""
+    from vibesimulation.workspaces.verilog.core.tb import val4
+    w = a.width
+    if conv in "di" or conv == "t":
+        s = val4.dec_text(a.val, a.unk, w); return s if minimal else s.rjust(digits_dec(Arg(0, w, a.signed)))
+    if conv == "b": s = val4.bin_text(a.val, a.unk, w); return s
+    bits = 3 if conv == "o" else 4
+    s = val4.radix_text(a.val, a.unk, w, bits)
+    if minimal:                                                   # %0h: leading zero digits go, unknown ones stay
+        s = s.lstrip("0") or "0"
+    return s
+
+
 def render_number(a, conv, minimal):
+    if a.unk and a.text is None and conv in "dibohxt": return render_unknown(a, conv, minimal)
     if a.text is not None and conv in "dbho": a = Arg(int.from_bytes(a.text.encode("latin-1", "replace"), "big"), max(8, 8 * len(a.text)), False)
     w = a.width
     if conv in "di":
@@ -58,7 +82,7 @@ def pad(s, width, left, zero=False):
 
 
 def one(conv, flags, width, prec, a, top):
-    left = "-" in flags; zero = "0" in flags and width != ""; minimal = ("0" in flags and width == "") or width != ""
+    left = "-" in flags; zero = "0" in flags and width != ""; minimal = ("0" in flags and width == "") or (width != "" and conv not in "bohx")   # a field width keeps the leading zeros of %b %o %h
     w = int(width) if width else 0
     if conv in "di" or conv in "bohxt":
         return pad(render_number(a, conv, minimal), w, left, zero)
@@ -70,7 +94,7 @@ def one(conv, flags, width, prec, a, top):
         b = a.val.to_bytes((a.width + 7) // 8, "big").lstrip(b"\0")
         return pad(b.decode("latin-1"), w, left)
     if conv in "efg":
-        v = float(a.sval()); p = int(prec) if prec != "" and prec is not None else 6
+        v = a.real if a.real is not None else float(a.sval()); p = int(prec) if prec != "" and prec is not None else 6
         return pad(format(v, f".{p}{conv}"), w, left)
     if conv == "m": return pad(top, w, left)
     raise VError(f"the format %{conv} is not supported")
@@ -78,6 +102,7 @@ def one(conv, flags, width, prec, a, top):
 
 def default_text(a, radix="d"):
     if a.text is not None: return a.text
+    if a.real is not None: return format(a.real, ".6f")
     return render_number(a, radix, False)
 
 

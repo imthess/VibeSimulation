@@ -95,12 +95,16 @@ class Sim:
         return self._accept(t1, dt, be, *got)
 
 
+MAX_SAMPLES = 20_000_000                # steps x (nets + parts): about 0.5 GB of Python floats at the limit, so a big circuit cannot exhaust an 8 GB laptop
+
+
 def run(nl, tstop, steps=1000, method="trap"):
     """Returns {"t": [...], "V": {net: [...]}, "I": {part id: [...]}} with steps + 1 samples from 0 to tstop."""
     if not (tstop > 0): raise ValueError("The stop time must be greater than 0.")
     steps = int(steps)
     if not 2 <= steps <= 200000: raise ValueError("steps must be between 2 and 200000.")
     sim = Sim(nl, method); dt = tstop / steps
+    if steps * (len(sim.nodes) + len(sim.parts)) > MAX_SAMPLES: raise ValueError(f"Too many samples ({steps} steps x {len(sim.nodes) + len(sim.parts)} signals; the limit is {MAX_SAMPLES:,}). Use fewer steps or a smaller circuit.")
     out = {"t": [0.0], "V": {n: [sim.volts[n]] for n in sim.nodes}, "I": {}}
     cur0 = {}; bc = _bc0(sim)
     for p in sim.parts:
@@ -121,12 +125,6 @@ def _bc0(sim):
     """Branch currents of the operating point (the part currents a -> b of the parts that carry one)."""
     _, res = solve([p.clone() for p in sim.parts]); return {pid: r[1] for pid, r in res.items()}
 
-
-def run_from_settings(nl, cfg=None):
-    from vibesimulation.workspaces.multisim.core.units import parse_value
-    cfg = cfg or (nl.analysis or {}).get("tran") or {}
-    if not cfg.get("stop"): raise ValueError("Give the stop time.")
-    return run(nl, parse_value(cfg["stop"]), int(cfg.get("steps", 1000)), cfg.get("method", "trap"))
 
 
 def stats(ts, ys, t_from=None):

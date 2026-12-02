@@ -4,9 +4,8 @@ Arguments are evaluated at the call, the body runs on private nets (shadowing mo
 value assigned to the function's own name is the result. Recursion is not supported (a circuit cannot be infinite).
 Tasks work the same way; their `output` arguments are copied to the caller's variables after the body.
 """
-from vibesimulation.workspaces.logisim.core.bits import mask
-from vibesimulation.workspaces.verilog.core.lexer import VError
 MAX_DEPTH = 16
+LIVE_DEPTH = 200            # a testbench works on numbers, so a recursive function ends when its base case is reached
 
 
 class SubprogramMixin:
@@ -66,8 +65,8 @@ class SubprogramMixin:
     def call_function(self, e):
         f = self.funcs.get(e.name)
         if f is None: self.err(f"function '{e.name}' is not defined", e.line)
-        if e.name in self.fstack: self.err(f"function '{e.name}' calls itself: recursion is not supported in a circuit", e.line)
-        if len(self.fstack) >= MAX_DEPTH: self.err("functions are nested too deeply", e.line)
+        if e.name in self.fstack and not self.live: self.err(f"function '{e.name}' calls itself: recursion is not supported in a circuit", e.line)
+        if len(self.fstack) >= (LIVE_DEPTH if self.live else MAX_DEPTH): self.err("functions are nested too deeply", e.line)
         ins = [a for a in f.args if a[1] == "input"]
         if len(e.args) != len(f.args) or len(ins) != len(f.args): self.err(f"function '{e.name}' takes {len(ins)} input(s) and no outputs", e.line)
         vals = []
@@ -90,7 +89,7 @@ class SubprogramMixin:
     def exec_taskcall(self, st, env, seq):
         t = self.tasks.get(st.name)
         if t is None: self.err(f"task '{st.name}' is not defined", st.line)
-        if st.name in self.fstack: self.err(f"task '{st.name}' calls itself: recursion is not supported in a circuit", st.line)
+        if st.name in self.fstack and not self.live: self.err(f"task '{st.name}' calls itself: recursion is not supported in a circuit", st.line)
         if len(st.args) != len(t.args): self.err(f"task '{st.name}' takes {len(t.args)} argument(s)", st.line)
         self.env = env; extra = []; outs = []
         for (nm, d, rng, sg), a in zip(t.args, st.args):

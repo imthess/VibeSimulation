@@ -12,6 +12,7 @@ def file_menu(sh, m):
     m.add_command(label=a.LABELS["save"], accelerator="Ctrl+S", command=a.verilog_save)
     m.add_separator()
     m.add_command(label="Open Logisim file (.circ)…", command=lambda: a.circ_open() and sh.show(key))
+    if key == "vlsi": m.add_command(label="Open this project in the Logisim workspace", command=sh.to_logisim)
     m.add_command(label="Open image (AI import)…", command=sh.open_image)
     ex = sh.ctx.menu(); export_menu(sh, ex); m.add_cascade(label="Export", menu=ex)
     m.add_separator()
@@ -22,6 +23,7 @@ def export_menu(sh, m):
     a = sh.cur_actions
     m.add_command(label=a.LABELS["export"], command=a.verilog_save)
     m.add_command(label="Logisim circuit (.circ)", command=a.circ)
+    if sh.current != "systemverilog": m.add_command(label="Logisim project (.json)", command=lambda: a.logisim_json_save())
     m.add_command(label="PDF  (circuit image + truth table)", command=a.pdf)
     m.add_command(label="Truth table (.csv)", command=a.csv)
 

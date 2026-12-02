@@ -1,7 +1,7 @@
 """Magnitude comparator (Logisim: Arithmetic > Comparator)."""
 from vibesimulation.workspaces.logisim.core.bits import to_signed
 from vibesimulation.workspaces.logisim.core.model import Attr, make_port
-from vibesimulation.common.render import FILL, OUTLINE, MUTED
+from vibesimulation.common.render import FILL, OUTLINE
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.shapes import draw_pins
 from vibesimulation.workspaces.logisim.components.arithmetic.arith_base import SquareArith, WIDTH

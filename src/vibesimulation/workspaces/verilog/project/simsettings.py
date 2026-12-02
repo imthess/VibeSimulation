@@ -16,6 +16,7 @@ class SimSettings:
     cycles: int = 64                  # clock cycles of a generated testbench
     period: int = 10                  # clock period of a generated testbench
     stimulus: str = "random"          # generated testbench: random | count
+    x_init: bool = True               # variables (reg, integer) and flip-flops start as x, like Icarus / Verilator -x-initial unique; off = they start at 0
     dump_vcd: bool = True             # write dump.vcd after a run (like $dumpfile / $dumpvars)
     lint_off: list = field(default_factory=list)      # warning codes switched off (-Wno-CODE)
 
@@ -42,7 +43,7 @@ class SimSettings:
         std = self.standard if self.standard != "auto" else ("2012" if sv else "2005")
         defs = [f"-D{k}" + (f"={v}" if v not in ("", None) else "") for k, v in self.defines.items()]
         inc = [f"-I{d}" for d in self.incdirs]; top = self.top or tb_top or "tb"; f = " ".join(files)
-        iv = ["iverilog -g" + std + " " + " ".join(defs + inc + ["-s", top, "-o", "sim.vvp", f]).replace("  ", " "), "vvp sim.vvp" + (" -lxt2" if False else "")]
+        iv = ["iverilog -g" + std + " " + " ".join(defs + inc + ["-s", top, "-o", "sim.vvp", f]).replace("  ", " "), "vvp sim.vvp"]
         ver = ["verilator --binary --trace --timing " + " ".join([f"--top-module {top}"] + [f"-D{k}" + (f"={v}" if v not in ("", None) else "") for k, v in self.defines.items()] + inc
                + ["--language 1800-2017" if std == "2012" else "--language 1364-2005"] + [f"-Wno-{c}" for c in self.lint_off] + [f]),
                f"./obj_dir/V{top}"]

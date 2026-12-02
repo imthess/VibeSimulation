@@ -2,9 +2,11 @@
 
 This file ties the pieces together: ``fab.py`` (the button), ``bar.py`` (text box, message, panel), ``backdrop.py`` (glass painting and the
 picture behind the overlay), ``session.py`` (one AI request with automatic repair) and ``targets.py`` (what each workspace sends and accepts)."""
+from vibesimulation.ui.focus import app_has_focus
 import tkinter as tk
 from tkinter import ttk
 
+from vibesimulation.common import activity
 from vibesimulation.ui.assistant.backdrop import Under
 from vibesimulation.ui.assistant.bar import Bubble, Field, Panel
 from vibesimulation.ui.assistant.fab import Fab
@@ -124,17 +126,17 @@ class AssistantUI:
         if not self.shown() or not self.fab.winfo_ismapped(): return
         try:
             import hashlib
-            n = self.fab.n; im = self.under.render(self.fab.winfo_rootx(), self.fab.winfo_rooty(), n, n); sig = hashlib.md5(im.tobytes()).hexdigest()
+            n = self.fab.n; im = self.under.render(self.fab.winfo_rootx(), self.fab.winfo_rooty(), n, n); sig = hashlib.md5(im.tobytes(), usedforsecurity=False).hexdigest()
             if sig != self.fab_sig: self.fab_bg, self.fab_sig = im, sig; self.fab.draw()
             if self.open and self.panel.winfo_ismapped():
                 W, H = self.panel.winfo_width(), self.panel.winfo_height()
-                im = self.under.render(self.panel.winfo_rootx(), self.panel.winfo_rooty(), W, H); sig = hashlib.md5(im.tobytes()).hexdigest()
+                im = self.under.render(self.panel.winfo_rootx(), self.panel.winfo_rooty(), W, H); sig = hashlib.md5(im.tobytes(), usedforsecurity=False).hexdigest()
                 if sig != self.panel_sig or self.panel_bg is None or self.panel_bg.size != im.size: self.panel_bg, self.panel_sig = im, sig; self.panel.schedule()
         except tk.TclError: pass
 
     def _tick(self):
         try:
-            if self.shown() and self.root.winfo_viewable(): self.refresh()
+            if self.shown() and self.root.winfo_viewable() and app_has_focus(self.root): self.refresh()        # not while the program is in the background
             if self.busy and self.ctx.motion: self.fab.spin = (self.fab.spin - 24) % 360; self.fab.draw()
             self.root.after(120 if self.busy else 2000, self._tick)
         except tk.TclError: pass
@@ -178,8 +180,6 @@ class AssistantUI:
         self.applied = key; self.open_to = key
         self.panel.schedule()
 
-    def hide_msg(self): self.res.grid_remove(); self.panel.schedule()
-
     # ---- sending
     def set_busy(self, on):
         self.busy = on; self.send_btn.configure(text="■" if on else "↑"); self.fab.draw()
@@ -192,7 +192,7 @@ class AssistantUI:
         if self.busy: return
         req = self.field.get().strip()
         if not req: self.field.focus_set(); return
-        t = self.target()
+        t = self.target(); activity.log("assistant", f"AI button: sending a prompt to {t.label} ({self.mode} mode)")
         try: model = self.session.start(t, req, self.mode)
         except NeedSetup as e: self.toggle_cfg(True); self.say(str(e), "bad"); return
         self.sh.pages["import"].view.settings(); self.ctx.save_cfg()
@@ -202,10 +202,14 @@ class AssistantUI:
         try:
             for kind, val in self.session.poll():
                 if kind == "status": self.say(val, "info")
-                elif kind == "error": self.set_busy(False); self.say(val, "bad")
+                elif kind == "error": self.set_busy(False); activity.log("assistant", f"AI button: {val}", "error"); self.say(val, "bad")
                 else: self.set_busy(False); self._done(val)
             if self.busy: self.root.after(120, self._poll)
         except tk.TclError: pass
+        except Exception as e:                                           # whatever goes wrong, the button must work again for the next prompt
+            self.set_busy(False); activity.log("assistant", f"AI button: the answer could not be applied: {type(e).__name__}: {e}", "error")
+            try: self.say(f"The answer could not be applied ({type(e).__name__}: {e}). You can try again.", "bad")
+            except Exception: pass
 
     def _done(self, info):
         key = info["key"]

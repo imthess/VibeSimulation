@@ -1,6 +1,6 @@
 """LED (Logisim: Input/Output > LED): lights up when its input is 1."""
 from vibesimulation.workspaces.logisim.core.model import Component, make_port
-from vibesimulation.common.render import FILL, OUTLINE, ON, OFF
+from vibesimulation.common.render import FILL, OUTLINE, ON
 from vibesimulation.workspaces.logisim.components.registry import register
 from vibesimulation.workspaces.logisim.components.shapes import draw_pins
 @register

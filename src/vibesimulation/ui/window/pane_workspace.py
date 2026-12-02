@@ -5,6 +5,7 @@ from vibesimulation.ui.controls.widgets import Btn
 class PaneWorkspace(tk.Frame):
     """Three panes (big one on the left, two stacked on the right) that can be swapped and hidden. Subclasses say which panes."""
     KEY, NAMES, DEFAULT = "logisim", {"circuit": "Circuit", "json": "Circuit JSON", "table": "Truth table"}, ["circuit", "json", "table"]
+    DEFAULT_HIDDEN = ()             # panes that start hidden (shown from the View menu)
     EDITOR = "json"                 # the pane that holds typed text (flushed before undo / save)
 
     def make_views(self, ctx, doc):
@@ -22,8 +23,9 @@ class PaneWorkspace(tk.Frame):
         k_order, k_hidden = ("order", "hidden") if self.KEY == "logisim" else (self.KEY + "_order", self.KEY + "_hidden")
         self.k_order, self.k_hidden = k_order, k_hidden
         self.order = [k for k in cfg.get(k_order, self.DEFAULT) if k in self.DEFAULT]
-        if sorted(self.order) != sorted(self.DEFAULT): self.order = list(self.DEFAULT)
-        self.hidden = {k for k in cfg.get(k_hidden, []) if k in self.DEFAULT}
+        fresh = k_order not in cfg or sorted(self.order) != sorted(self.DEFAULT)                       # first run, or a pane was added since the settings were saved
+        if fresh: self.order = list(self.DEFAULT)
+        self.hidden = {k for k in cfg.get(k_hidden, []) if k in self.DEFAULT} | (set(self.DEFAULT_HIDDEN) if fresh else set())
         self.views = self.make_views(ctx, doc)
         self.strip = self.make_header(ctx, doc)
         for k, v in self.views.items():
@@ -49,6 +51,10 @@ class PaneWorkspace(tk.Frame):
             self.views[vis[1]].card.grid(row=r0, column=1, **g); self.views[vis[2]].card.grid(row=r0 + 1, column=1, **g)
             self.columnconfigure(0, weight=3, uniform="c"); self.columnconfigure(1, weight=2, uniform="c")
             for r in (r0, r0 + 1): self.rowconfigure(r, weight=1, uniform="r")
+        elif len(vis) == 4:
+            for i, k in enumerate(vis): self.views[k].card.grid(row=r0 + i // 2, column=i % 2, **g)
+            for c in (0, 1): self.columnconfigure(c, weight=1, uniform="c")
+            for r in (r0, r0 + 1): self.rowconfigure(r, weight=1, uniform="r")
         elif len(vis) == 2:
             for c, k in enumerate(vis): self.views[k].card.grid(row=r0, column=c, **g); self.columnconfigure(c, weight=1, uniform="c")
             self.rowconfigure(r0, weight=1)
@@ -73,4 +79,4 @@ class PaneWorkspace(tk.Frame):
         i, j = self.order.index(a), self.order.index(b); self.order[i], self.order[j] = self.order[j], self.order[i]; self.layout()
 
     def reset(self):
-        self.order, self.hidden = list(self.DEFAULT), set(); self.layout()
+        self.order, self.hidden = list(self.DEFAULT), set(self.DEFAULT_HIDDEN); self.layout()

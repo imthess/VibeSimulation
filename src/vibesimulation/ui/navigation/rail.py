@@ -1,10 +1,11 @@
 """The dark icon rail on the left: Home, Logisim, Import & AI, Multisim, VLSI, SystemVerilog, and Settings at the bottom.
-Mouse: click an icon (a label appears on hover). Keyboard: Tab to the rail, Up/Down to move, Enter to open; Ctrl+1-6 work everywhere."""
+Mouse: click an icon (a label appears on hover). Keyboard: Tab to the rail, Up/Down to move, Enter to open; Ctrl+1-7 work everywhere."""
+from vibesimulation.ui.focus import focus_widget
 import tkinter as tk
 from tkinter import font as tkfont
 
 from vibesimulation.ui.look.shapes import mix, rrect
-ITEMS = (("home", "⌂", "Home", "Ctrl+1"), ("logisim", "⊞", "Logisim", "Ctrl+2"), ("import", "✦", "Import & AI", "Ctrl+3"), ("multisim", "∿", "Multisim", "Ctrl+4"), ("vlsi", "⬡", "VLSI", "Ctrl+5"), ("systemverilog", "◈", "SystemVerilog", "Ctrl+6"))
+ITEMS = (("home", "⌂", "Home", "Ctrl+1"), ("logisim", "⊞", "Logisim", "Ctrl+2"), ("import", "✦", "Import & AI", "Ctrl+3"), ("multisim", "∿", "Multisim", "Ctrl+4"), ("vlsi", "⬡", "VLSI", "Ctrl+5"), ("systemverilog", "◈", "SystemVerilog", "Ctrl+6"), ("maths", "∑", "Mathematics", "Ctrl+7"))
 BOTTOM = (("activity", "</>", "Activity (live log)", "Ctrl+Shift+A"), ("settings", "⚙", "Settings", "Ctrl+,"))     # the last one sits at the very bottom
 SIZES = {"Small": (46, 34, 13), "Medium": (54, 40, 14), "Large": (66, 50, 17)}     # rail width, button, icon font size
 STYLES = ("Floating", "Docked")
@@ -118,6 +119,6 @@ class Rail(tk.Canvas):
                 elif on: rrect(self, a, b, c, d, br, fill=C["sel"], outline="")
                 if on: pass
                 elif k == self.hot: rrect(self, a, b, c, d, br, fill=C["hot"], outline="")
-                if self.focus_get() is self and self.ctx.kbd and self.keys[self.idx] == k: rrect(self, a + 1, b + 1, c - 1, d - 1, br, fill="", outline=C["fg"], width=2)
+                if focus_widget(self) is self and self.ctx.kbd and self.keys[self.idx] == k: rrect(self, a + 1, b + 1, c - 1, d - 1, br, fill="", outline=C["fg"], width=2)
                 self.create_text((a + c) / 2, (b + d) / 2, text=g, fill=(C.get("selfg", C["on"]) if on else C["on"] if k == self.hot else C["fg"]), font=self.font)
         except tk.TclError: pass

@@ -6,10 +6,6 @@ from vibesimulation.common.routing import hits_rect, net_joined, norm, on_seg
 def _horiz(s): return s[1] == s[3] and s[0] != s[2]
 
 
-def _touches(s, p):
-    """True if point p lies on piece s (end or inside)."""
-    return on_seg(s, p)
-
 
 def move_segment(segs, i, dx, dy, ports):
     """Move piece i of one signal's wires sideways (a horizontal piece up/down by dy, a vertical one left/right by dx).

@@ -18,4 +18,4 @@ def run(doc, cycles=None, period=None, mode=None, max_time=None, use_written=Tru
         text = doc.prepare(design) + "\n" + tb; top = "vs_auto_tb"
     if sim.top:                                                  # the user named the module to simulate (like iverilog -s / xelab <top>)
         top = sim.top
-    return run_testbench(text, top=top, max_time=max_time), text
+    return run_testbench(text, top=top, max_time=max_time, x_init=sim.x_init), text
