@@ -56,7 +56,7 @@ check(len(PM.CATALOG) >= 30 and len(PM.CATEGORIES) >= 6 and len({e[1] for e in P
 check(PM.parse_requirements("# c\nnumpy>=1.2 # x\n-r other\n\nscipy\n") == ["numpy>=1.2", "scipy"], "requirements.txt parsing")
 check(PM.pip_args({"pip_index": "https://x/simple", "pip_proxy": "http://p:1", "pip_user": True}) == ["--index-url", "https://x/simple", "--proxy", "http://p:1", "--user"], "pip options from settings")
 info = PM.interpreter_info(sys.executable); check(info["version"][0] == 3 and info["pip"], f"interpreter info {info}")
-have = PM.installed(sys.executable); check(len(have) > 3 and "pip" in have, "installed libraries are listed")
+have = PM.installed(sys.executable); check("pip" in have and "pillow" in have, f"installed libraries are listed ({len(have)} found; a clean CI environment has only pip, pillow and this project)")
 rows = PM.rows(sys.executable); check(len(rows) == len(PM.CATALOG) and all(r[4] in ("ok", "no") for r in rows), "catalogue rows with fit flags")
 r = PM.dry_run(sys.executable, ["pip"]); check(r["ok"] is True, f"dry run of an installed library: {r}")
 r = PM.dry_run(sys.executable, ["definitely-not-a-real-package-xyz-123"]); check(r["ok"] is False and r["message"], "dry run reports a missing library")
